@@ -13,12 +13,12 @@ from .verification import ARTIFACTS, audit
 
 
 def main():
+    config=load_config()
     os.environ.setdefault("MPLCONFIGDIR",str(Path(__file__).resolve().parents[1]/".project3_plot_cache"))
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    config=load_config()
     summary=json.loads((ARTIFACTS/"reference_summary.json").read_text(encoding="utf-8"))
     with (ARTIFACTS/"reference_rollout.csv").open(encoding="utf-8",newline="") as stream:
         rows=[{k:float(v) for k,v in row.items()} for row in csv.DictReader(stream)]

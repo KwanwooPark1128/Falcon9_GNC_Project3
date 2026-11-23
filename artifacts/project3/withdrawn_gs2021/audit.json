@@ -1,0 +1,21 @@
+{
+  "benchmark_id": "garrido_sagliano_2021_falcon9_landing_segment",
+  "fixed_terminal_time_s": 83.0886,
+  "time_basis": "Derived subtraction of GS2021 Table 6 SPARTAN column: 303.5469 - 220.4583; fixing this reported optimized duration is our design decision",
+  "ignition_state_enu_si": [
+    6997.188191369371,
+    0.0,
+    56043.0879734796,
+    -262.81130068852394,
+    0.0,
+    -1101.6985472806916,
+    47554.945048794936
+  ],
+  "model_extension": "Project 3 ideal continuously variable thrust. This relaxes the paper's fixed 654000 N landing thrust and is NOT an actual Merlin throttle specification. It permits fuel/control-effort comparison at the literature time.",
+  "terminal_velocity_condition": "Zero nominal aim; original vertical interval [-0.5,0.5] m/s. Actual numerical residuals are reported.",
+  "guidance_algorithms": {
+    "ZEMZEVGuidance": "not implemented",
+    "OptimizationGuidance": "not implemented"
+  },
+  "team4_native_integration": "Adapter contract prepared; full native plant/navigation run not verified in stage 1/2"
+}

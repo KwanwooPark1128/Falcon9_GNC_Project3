@@ -5,12 +5,33 @@ from types import SimpleNamespace
 
 from project3.contracts import Estimate, GuidanceCommand, LandingProblem
 from project3.frames import enu_to_ned, ned_to_enu
-from project3.problem import load_config, data_digest
-from project3.reference_dynamics import ignition_state, propagate
+from project3.problem import BenchmarkNotReadyError, load_config, read_config, data_digest, make_problem
+from project3.reference_dynamics import propagate
 from project3.team4_adapter import Team4GuidanceAdapter, estimate_from_navigation
 
 
 class ContractsTest(unittest.TestCase):
+    def test_unapproved_case_cannot_become_a_landing_problem(self):
+        config = read_config()
+        self.assertEqual(config["status"], "pending_literature_case")
+        self.assertIsNone(config["terminal_time_s"])
+        with self.assertRaises(BenchmarkNotReadyError): load_config()
+        with self.assertRaises(BenchmarkNotReadyError):
+            make_problem(config, (0, 0, 100, 0, 0, -10, 30000))
+
+    def test_paper_and_official_thrust_evidence_are_kept_separate(self):
+        config = read_config()
+        paper = config["candidate_evidence"]["JUNG2024"]
+        official = config["external_checks"]["SPACEX2025"]
+        self.assertGreater(paper["table_thrust_min_n"], 0)
+        self.assertGreater(official["sea_level_thrust_min_lbf"], 0)
+        self.assertNotIn("thrust_min_n", config)
+
+    def test_zero_thrust_floor_cannot_be_used_for_powered_landing(self):
+        config = {"status":"approved", "net_thrust_limits_n":{"min":0,"max":100}}
+        with self.assertRaisesRegex(ValueError, "positive thrust floor"):
+            make_problem(config, (0, 0, 100, 0, 0, -10, 30000))
+
     def test_content_hash_is_independent_of_platform_line_endings(self):
         import json
         self.assertEqual(data_digest(json.loads('{\n"a": 1\n}')),
@@ -73,9 +94,11 @@ class ContractsTest(unittest.TestCase):
 
 class DynamicsTest(unittest.TestCase):
     def config(self):
-        config=load_config()
-        config["environment"]["sea_level_density_kgpm3"]=0
-        return config
+        # Analytic test fixture, independent of any flight benchmark.
+        return {"environment":{"gravity_mps2":9.80665,
+            "sea_level_density_kgpm3":0,"density_scale_height_m":7500,
+            "drag_coefficient":0},"vehicle":{"diameter_m":1,
+            "specific_impulse_s":280}}
 
     def test_ballistic_motion_matches_analytic_solution(self):
         config=self.config();g=config["environment"]["gravity_mps2"]
@@ -96,13 +119,5 @@ class DynamicsTest(unittest.TestCase):
         s=propagate((0,0,1,0,0,-10,100),(0,0,0),1,.02,self.config())
         self.assertLess(s[2],0)
         self.assertLess(s[5],-10)
-
-    def test_source_prefix_converges_and_mass_is_analytic(self):
-        config=load_config();a=ignition_state(config,.04);b=ignition_state(config,.02)
-        self.assertLess(max(abs(x-y) for x,y in zip(a,b)),1e-6)
-        p=config["prefix"];v=config["vehicle"];g=config["environment"]["gravity_mps2"]
-        expected=p["initial_mass_kg"]-3*v["thrust_max_n"]*p["boostback_end_s"]/(v["specific_impulse_s"]*g)
-        self.assertAlmostEqual(b[6],expected,places=6)
-
 
 if __name__ == "__main__": unittest.main()

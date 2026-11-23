@@ -1,38 +1,27 @@
 # Team B · Project 3
 
-Team 4 기반 공통 출발 코드입니다. **ZEM/ZEV와 최적화 유도는 다음 개발 단계이며 현재는 명시적인 빈 구현입니다.**
-The pinned Team 4 simulator/navigation foundation is retained. The two new guidance laws are development entry points, not completed algorithms.
+**기준 사례 재검토 중입니다. 56 km / 83.0886 s 사례와 최소 추력 0 N 설정을 철회했습니다.**
+**Benchmark review pending. The former case and zero-thrust-floor extension are withdrawn.**
 
-- [문제 정의 / Problem](docs/project3/PROBLEM.md): 문헌 사건 시각에서 도출한 **83.0886 s**, 시작·종말 조건과 모델 변경점.
-- [출처 / Sources](docs/project3/SOURCES.md): 문헌값·계산값·설계값 구분, 36초 철회 이유.
-- [공통 입력·출력 / Interface](docs/project3/INTERFACES.md): 좌표계, 단위, 시각과 Team 4 연결부.
-- [4명 작업 분담 / Development](docs/project3/DEVELOPMENT.md): 수정할 파일과 결과물.
-- [저장 보고서 / Saved report](artifacts/project3/report.html): 내려받아 브라우저에서 열면 됩니다. 각자 예제를 재실행할 필요가 없습니다.
-- [수치 검증 / Evidence](artifacts/project3/reference_summary.json).
+- [새 문헌 검토 / Corrected literature review](docs/project3/LITERATURE_REVIEW.md): 실제 Falcon 9 점화 범위, 최종 착륙 연구 후보, SpaceX 공식 최소 추력, 미확보 값.
+- [공통 입력·출력 / Interface](docs/project3/INTERFACES.md).
+- [4명 작업 분담 / Development](docs/project3/DEVELOPMENT.md).
+- [현재 상태 / Saved status](artifacts/project3/report.html): 새 성공 궤적이나 고정 도착 시간은 아직 없습니다.
 
-**모델 구분:** 원문은 착륙 추력을 일정하게 둡니다. 비교 기준은 추력을 0–654 kN 사이에서 연속 조절하도록 확장했습니다. 이는 **이상화된 연구 모델**이며 실제 Merlin 스로틀 범위가 아닙니다. 저장 궤적은 독립 기준 모델의 검증용이며 Team 4 항법을 연결한 전체 GNC 성공 결과가 아닙니다.
+시작 상태와 종말 시각은 `null`입니다. JUNG2024 논문의 419–816 kN은 대기압 보정 관례를 따라야 하며, SpaceX 2025 공식 해수면 범위 약 482–845 kN과 섞어 쓰지 않습니다. 정확한 연소시간과 동일 사례의 점화 상태를 확보하기 전까지 `verify`와 궤적 생성을 중단합니다.
 
-**Model distinction:** the ideal variable-thrust extension is declared separately from the source's fixed-thrust case. The offline reference is not an operational Falcon 9 capability claim or a completed integrated GNC landing.
+Team 4 simulator/navigation, frame adapters and guidance interfaces are retained. ZEM/ZEV and optimization guidance remain unimplemented. Full native integration is not yet verified. Interface development can continue while the physical benchmark is pending.
 
-Optional checks, from the repository root, with Python 3.10+ and no extra packages:
+From the repository root (Python 3.10+, standard library only):
 
 ```console
 python -m project3 audit
-python -m project3 verify
 python -m unittest discover -s project3/tests -v
 ```
 
-Only the person regenerating the offline constrained reference needs:
+`python -m project3 verify` reports `benchmark_not_ready` and exits with code 2; no trajectory verification is performed. Previous data and GS2021 numerical utilities are historical material, not the current baseline. [Withdrawn archive](artifacts/project3/withdrawn_gs2021/README.md).
 
-```console
-python -m pip install -r requirements-project3-reference.txt
-python -m project3.generate_reference
-python -m project3.make_report
-```
-
-The generator fits a polynomial thrust direction; position follows integrated dynamics. Time comes from the source. Acceptance uses declared research/numerical tolerances and retains actual residuals, including any source-bound violation.
-
-Upstream: [tiel2/RLV-Sim-2026](https://github.com/tiel2/RLV-Sim-2026), pinned commit `30fa6c4696d9e8093e4029ada0976e01e1ce546e`. History and notices are preserved. This is a reproducible public snapshot, not a claim that it exactly matches a submitted Project 2 version. [Original README](docs/TEAM4_UPSTREAM_README.md).
+Upstream: [tiel2/RLV-Sim-2026](https://github.com/tiel2/RLV-Sim-2026), pinned commit `30fa6c4696d9e8093e4029ada0976e01e1ce546e`. History and notices are preserved. [Original README](docs/TEAM4_UPSTREAM_README.md).
 
 ## Original Team 4 simulator instructions
 

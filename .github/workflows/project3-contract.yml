@@ -3,7 +3,7 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  contract-and-reference:
+  contracts-and-benchmark-status:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -12,4 +12,3 @@ jobs:
           python-version: '3.12'
       - run: python -m unittest discover -s project3/tests -v
       - run: python -m project3 audit
-      - run: python -m project3 verify

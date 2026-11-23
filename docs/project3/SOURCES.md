@@ -1,3 +1,5 @@
+> **WITHDRAWN / 아래 수치 기준 철회.** 56 km / 83.0886 s 및 최소 추력 0 N은 공통 기준에서 제외했습니다. 아래는 변경 이력입니다. [현재 문헌 검토](LITERATURE_REVIEW.md).
+
 # Sources and provenance / 출처와 값의 성격
 
 ## GS2021: numerical case

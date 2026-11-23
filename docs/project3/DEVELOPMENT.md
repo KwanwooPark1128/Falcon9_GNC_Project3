@@ -1,3 +1,5 @@
+> **Benchmark pending / 공통 수치 사례 미확정.** 인터페이스 개발은 가능하지만 83.0886 s 기준 성능 비교는 중단했습니다. 압력에 따른 추력 한계 연결도 새 기준과 함께 검토해야 합니다. [현재 문헌 검토](LITERATURE_REVIEW.md).
+
 # Team B handoff / 4명 개발 분담
 
 The pinned Team 4 foundation, common problem/configuration, typed interfaces, checked frame adapter and independent reference checker are provided. The two laws raise `NotImplementedError`. Full native simulator/navigation integration and closed-loop trials remain later work. The offline reference is not a completed optimization-guidance submission.

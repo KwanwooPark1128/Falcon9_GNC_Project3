@@ -1,63 +1,80 @@
 {
-  "id": "garrido_sagliano_2021_falcon9_landing_segment",
-  "status": "literature_time_with_explicit_project3_extension",
+  "id": "final_landing_burn_literature_review_pending",
+  "status": "pending_literature_case",
   "frame": "ENU",
   "units": "SI",
-  "time_origin": "landing ignition; paper epoch 220.4583 s",
-  "terminal_time_s": 83.0886,
-  "prefix": {
-    "initial_position_enu_m": [36022.0, 0.0, 60708.0],
-    "initial_velocity_enu_mps": [1052.0, 0.0, 1060.0],
-    "initial_mass_kg": 76501.0,
-    "boostback_end_s": 40.8,
-    "landing_ignition_s": 220.4583,
-    "paper_touchdown_s": 303.5469,
-    "boostback_thrust_enu_n": [-1962000.0, 0.0, 0.0]
+  "comparison_phase": "final landing-engine ignition to touchdown",
+  "initial_state_enu_si": null,
+  "terminal_time_s": null,
+  "withdrawn_case": {
+    "id": "garrido_sagliano_2021_falcon9_landing_segment",
+    "reason": "56 km / 83.0886 s does not represent the requested actual Falcon 9 final landing burn; zero-minimum-thrust extension withdrawn.",
+    "archived_config": "project3/config/archive/withdrawn_gs2021.json",
+    "archived_artifacts": "artifacts/project3/withdrawn_gs2021"
   },
-  "vehicle": {
-    "dry_mass_kg": 25600.0,
-    "specific_impulse_s": 282.0,
-    "thrust_max_n": 654000.0,
-    "diameter_m": 3.66
+  "candidate_evidence": {
+    "JUNG2024": {
+      "status": "candidate_not_executable",
+      "source": "https://arxiv.org/pdf/2405.01264v1",
+      "locations": "PDF section V.A-B, Tables 1, 2, 4; Eqs. 2, 8, 9, 13, 22",
+      "vehicle_description": "Falcon-9-like first-stage research model, not measured Falcon 9 flight",
+      "landing_engine_count": 1,
+      "initial_mass_kg": 36079.0,
+      "specific_impulse_s": 282.0,
+      "table_thrust_min_n": 419000.0,
+      "table_thrust_max_n": 816000.0,
+      "nozzle_exit_area_m2": 0.6648,
+      "planning_thrust_margin": 0.05,
+      "net_thrust_convention": "Planning: Tmin*(1+margin)-p(h)*Ae <= norm(F) <= Tmax*(1-margin)-p(h)*Ae; tracking omits the margin. These are not net sea-level bounds.",
+      "pre_ignition_initial_position_ned_m": {
+        "IC1": [
+          -700.0,
+          -700.0,
+          -6000.0
+        ],
+        "IC2": [
+          -780.0,
+          -590.0,
+          -6000.0
+        ]
+      },
+      "pre_ignition_initial_velocity_ned_mps": [
+        58.8,
+        58.8,
+        391.0
+      ],
+      "ic2_ignition_delay_s": 3.88,
+      "exact_powered_duration_s": null,
+      "ignition_state_enu_si": null
+    }
   },
-  "environment": {
-    "gravity_mps2": 9.80665,
-    "sea_level_density_kgpm3": 1.225,
-    "density_scale_height_m": 7500.0,
-    "drag_coefficient": 0.75
+  "external_checks": {
+    "KIM_RYU2021": {
+      "source": "https://doi.org/10.5139/JKSAS.2021.49.12.997",
+      "locations": "section 2.3.5, pp.1007-1008, Fig.22",
+      "observed_ignition_altitude_range_m": [
+        1500,
+        5000
+      ],
+      "observed_ignition_speed_range_mps": [
+        200,
+        350
+      ],
+      "note": "Approximate observed ranges across missions, not one complete benchmark."
+    },
+    "SPACEX2025": {
+      "source": "https://www.spacex.com/assets/media/falcon-users-guide-2025-05-09.pdf",
+      "locations": "Table 2-1, printed p.9, PDF page20",
+      "sea_level_thrust_min_lbf": 108300,
+      "sea_level_thrust_max_lbf": 190000,
+      "newtons_per_lbf": 4.4482216152605,
+      "note": "M1D sea-level throttle capability, separate from Jung model; not a measured landing thrust history."
+    }
   },
-  "target": {
-    "position_enu_m": [0.0, 0.0, 0.0],
-    "velocity_enu_mps": [0.0, 0.0, 0.0],
-    "paper_vertical_velocity_interval_mps": [-0.5, 0.5]
-  },
-  "comparison_extension": {
-    "thrust_min_n": 0.0,
-    "note": "Project 3 ideal continuously variable thrust. This relaxes the paper's fixed 654000 N landing thrust and is NOT an actual Merlin throttle specification. It permits fuel/control-effort comparison at the literature time."
-  },
-  "numerics": {
-    "guidance_update_period_s": 0.1,
-    "future_team4_plant_step_s": 0.01,
-    "prefix_integration_step_s": 0.02,
-    "verification_integration_step_s": 0.02,
-    "reference_fit_step_s": 0.2,
-    "reference_angle_degree": 5
-  },
-  "verification_tolerances": {
-    "terminal_position_norm_m": 2.0,
-    "terminal_velocity_norm_mps": 2.0,
-    "ground_numerical_tolerance_m": 0.05,
-    "thrust_numerical_tolerance_n": 0.1,
-    "terminal_vertical_solution_tolerance_mps": 0.005
-  },
-  "sources": {
-    "prefix": "GS2021 section IV.D equations 61-65 and Table 5; boostback direction 180 degrees in Figure 22 discussion",
-    "terminal_time_s": "Derived subtraction of GS2021 Table 6 SPARTAN column: 303.5469 - 220.4583; fixing this reported optimized duration is our design decision",
-    "vehicle": "GS2021 Table 5 and equation 73: 5886 kN/9 = 654 kN; this is a published Falcon 9-based research vehicle, not current flight-certified data",
-    "environment": "GS2021 Table 5 and equations 56-60,71-72",
-    "target": "GS2021 equations 66-69: horizontal velocity zero and vertical velocity in [-0.5,0.5] m/s. Zero is our nominal vertical aim, not a zero-velocity equality constraint. The reference fit aims at the permitted descending boundary.",
-    "comparison_extension": "DESIGN: relaxing fixed full thrust to [0,654000] N; no physical minimum-throttle claim",
-    "numerics": "DESIGN: computational resolution, not a vehicle or literature parameter",
-    "verification_tolerances": "CRANFIELD2025 section 4.2.1 supplies 2 m and 2 m/s as research comparison tolerances; Euclidean norm and numerical tolerances (including 5 mm/s terminal solution tolerance and 5 cm ground residual allowance) are DESIGN, not flight safety criteria. Report the actual residuals."
-  }
+  "missing_evidence": [
+    "Exact published optimized powered-burn duration for the selected case.",
+    "Complete state at landing-engine ignition for the same case, not its pre-ignition initial state.",
+    "Consistent aero/atmosphere model and pressure-dependent thrust limits in the common simulator.",
+    "Independent feasibility and constraint checks with the same nonzero thrust floor."
+  ]
 }

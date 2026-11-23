@@ -1,18 +1,22 @@
 {
-  "benchmark_id": "garrido_sagliano_2021_falcon9_landing_segment",
-  "fixed_terminal_time_s": 83.0886,
-  "time_basis": "Derived subtraction of GS2021 Table 6 SPARTAN column: 303.5469 - 220.4583; fixing this reported optimized duration is our design decision",
-  "ignition_state_enu_si": [
-    6997.188191369371,
-    0.0,
-    56043.0879734796,
-    -262.81130068852394,
-    0.0,
-    -1101.6985472806916,
-    47554.945048794936
+  "benchmark_id": "final_landing_burn_literature_review_pending",
+  "status": "pending_literature_case",
+  "ready_for_guidance_comparison": false,
+  "fixed_terminal_time_s": null,
+  "ignition_state_enu_si": null,
+  "withdrawn_case": {
+    "id": "garrido_sagliano_2021_falcon9_landing_segment",
+    "reason": "56 km / 83.0886 s does not represent the requested actual Falcon 9 final landing burn; zero-minimum-thrust extension withdrawn.",
+    "archived_config": "project3/config/archive/withdrawn_gs2021.json",
+    "archived_artifacts": "artifacts/project3/withdrawn_gs2021"
+  },
+  "missing_evidence": [
+    "Exact published optimized powered-burn duration for the selected case.",
+    "Complete state at landing-engine ignition for the same case, not its pre-ignition initial state.",
+    "Consistent aero/atmosphere model and pressure-dependent thrust limits in the common simulator.",
+    "Independent feasibility and constraint checks with the same nonzero thrust floor."
   ],
-  "model_extension": "Project 3 ideal continuously variable thrust. This relaxes the paper's fixed 654000 N landing thrust and is NOT an actual Merlin throttle specification. It permits fuel/control-effort comparison at the literature time.",
-  "terminal_velocity_condition": "Zero nominal aim; original vertical interval [-0.5,0.5] m/s. Actual numerical residuals are reported.",
+  "literature_review": "docs/project3/LITERATURE_REVIEW.md",
   "guidance_algorithms": {
     "ZEMZEVGuidance": "not implemented",
     "OptimizationGuidance": "not implemented"

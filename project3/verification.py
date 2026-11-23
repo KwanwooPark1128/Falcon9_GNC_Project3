@@ -1,7 +1,7 @@
 """Standard-library-only replay of the saved continuous force profile."""
 import json
 from pathlib import Path
-from .problem import data_digest, load_config
+from .problem import data_digest, read_config, require_ready
 from .reference_dynamics import ignition_state
 from .profile_verification import verify_profile
 
@@ -9,6 +9,7 @@ ARTIFACTS=Path(__file__).resolve().parents[1]/'artifacts'/'project3'
 
 
 def replay(config,max_step=None):
+    require_ready(config)
     summary=json.loads((ARTIFACTS/'reference_summary.json').read_text(encoding='utf-8'))
     if data_digest(config)!=summary['config_sha256']:
         raise ValueError('Saved reference has a different configuration; regenerate it')
@@ -22,11 +23,13 @@ def replay(config,max_step=None):
 
 
 def audit():
-    config=load_config()
-    return {'benchmark_id':config['id'],'fixed_terminal_time_s':config['terminal_time_s'],
-        'time_basis':config['sources']['terminal_time_s'],
-        'ignition_state_enu_si':list(ignition_state(config)),
-        'model_extension':config['comparison_extension']['note'],
-        'terminal_velocity_condition':'Zero nominal aim; original vertical interval [-0.5,0.5] m/s. Actual numerical residuals are reported.',
+    config=read_config()
+    return {'benchmark_id':config['id'],'status':config['status'],
+        'ready_for_guidance_comparison':False,
+        'fixed_terminal_time_s':None,
+        'ignition_state_enu_si':None,
+        'withdrawn_case':config['withdrawn_case'],
+        'missing_evidence':config['missing_evidence'],
+        'literature_review':'docs/project3/LITERATURE_REVIEW.md',
         'guidance_algorithms':{'ZEMZEVGuidance':'not implemented','OptimizationGuidance':'not implemented'},
         'team4_native_integration':'Adapter contract prepared; full native plant/navigation run not verified in stage 1/2'}
