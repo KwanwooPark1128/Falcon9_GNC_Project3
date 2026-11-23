@@ -6,7 +6,7 @@ no edit.
 
 `IdentityNav` and the navigation template pass truth through. The explicit `synthetic_eskf`
 selection provides synthetic IMU/GNSS/radar sensors and an aided INS/ESKF; see the navigation
-section of the project guide and `docs/TODO.md` for its assumptions and remaining validation scope.
+section of the [project guide](3_project_guide_en.md#gnc) for its assumptions and validation scope.
 
 | Seam | Module | Config | Selection |
 |---|---|---|---|
@@ -74,7 +74,7 @@ and planning mass floor retain the initial gas reserve assumption.
 The native model maps these to the selected nozzles. `roll_four` has zero pitch/yaw authority;
 allocation must not divide by those zero entries. `plant/actuator=ideal` does not disable RCS PWM.
 
-See [the mass and actuator equations](3_project_guide_ko.md#plant) for the model assumptions.
+See [the mass and actuator equations](3_project_guide_en.md#plant) for the model assumptions.
 
 ## Runtime contracts
 

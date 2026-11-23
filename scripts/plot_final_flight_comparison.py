@@ -1,4 +1,4 @@
-"""Export the selected flight reconstruction versus observations, with Korean figures.
+"""Export the selected flight reconstruction versus observations, with English figures.
 
 Reads verified final-run artifacts; does not simulate or fit parameters. Historical
 campaign artifacts stay unchanged. Metrics use every eligible observed interval
@@ -20,11 +20,11 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "results/verification/public_flight_comparison"
 NAMES = dict(
-    ascent="상승",
-    entry_burn="재진입 연소",
-    aero_descent="공력 하강",
-    powered_descent="최종 동력 하강",
-    landing="착륙",
+    ascent="Ascent",
+    entry_burn="Entry burn",
+    aero_descent="Aerodynamic descent",
+    powered_descent="Terminal powered descent",
+    landing="Landing",
 )
 
 
@@ -41,7 +41,7 @@ def plot(folder, name, p, a, report):
     times = a["reference_time_s"]
     epoch = report["window_s"][0]
     for col, (key, pk, label, unit) in enumerate(
-        [("altitude_m", "altitude_m", "고도", "m"), ("speed_m_s", "speed_mps", "속력", "m/s")]
+        [("altitude_m", "altitude_m", "Altitude", "m"), ("speed_m_s", "speed_mps", "Speed", "m/s")]
     ):
         used = a[f"{key}_quality_eligible"] & ~a["initialization_used"]
         axes[0, col].plot(
@@ -50,7 +50,7 @@ def plot(folder, name, p, a, report):
             "x",
             ms=3,
             color=".75",
-            label="평가에서 제외한 관측",
+            label="Excluded observations",
         )
         axes[0, col].plot(
             times[used],
@@ -58,15 +58,15 @@ def plot(folder, name, p, a, report):
             ".",
             ms=2,
             color="black",
-            label="공개 비행 관측",
+            label="Public flight observations",
         )
-        axes[0, col].plot(p["t"] + epoch, p[pk], color="#197a97", label="시뮬레이션")
-        axes[0, col].set(title=f"{label} 비교", ylabel=f"{label} [{unit}]")
+        axes[0, col].plot(p["t"] + epoch, p[pk], color="#197a97", label="Simulation")
+        axes[0, col].set(title=f"{label} comparison", ylabel=f"{label} [{unit}]")
         axes[1, col].plot(times, a[f"error_{key}"], ".", ms=2, color="#197a97")
         axes[1, col].axhline(0, color=".4", lw=0.7)
-        axes[1, col].set(title=f"{label} 차이", ylabel=f"시뮬레이션 - 관측 [{unit}]")
+        axes[1, col].set(title=f"{label} residual", ylabel=f"Simulation - observation [{unit}]")
         for row in range(2):
-            axes[row, col].set(xlim=report["window_s"], xlabel="발사 후 시간 [초]")
+            axes[row, col].set(xlim=report["window_s"], xlabel="Time since launch [s]")
             axes[row, col].grid(alpha=0.25)
         axes[0, col].legend(fontsize=8)
     valid = (
@@ -80,30 +80,30 @@ def plot(folder, name, p, a, report):
         ".",
         ms=2,
         color="black",
-        label="공개 비행 관측",
+        label="Public flight observations",
     )
-    axes[0, 2].plot(p["altitude_m"], p["speed_mps"], color="#197a97", label="시뮬레이션")
-    axes[0, 2].set(title="고도에 따른 속력", xlabel="고도 [m]", ylabel="속력 [m/s]")
+    axes[0, 2].plot(p["altitude_m"], p["speed_mps"], color="#197a97", label="Simulation")
+    axes[0, 2].set(title="Speed versus altitude", xlabel="Altitude [m]", ylabel="Speed [m/s]")
     axes[0, 2].legend(fontsize=8)
     axes[0, 2].grid(alpha=0.25)
-    lines = ["최종 적용안과 공개 비행 데이터의 차이", ""]
-    for key, label, unit in (("altitude_m", "고도", "m"), ("speed_m_s", "속력", "m/s")):
+    lines = ["Selected simulation versus public flight data", ""]
+    for key, label, unit in (("altitude_m", "Altitude", "m"), ("speed_m_s", "Speed", "m/s")):
         m = report["metrics"][key]
         lines += [
             f"{label} RMSE: {m['rmse']:.3f} {unit}",
-            f"비교한 시간: {m['covered_duration_s']:.3f}초",
-            f"평가 가능한 관측: {m['available_observation_duration_s']:.3f}초",
+            f"Compared duration: {m['covered_duration_s']:.3f} s",
+            f"Eligible observation duration: {m['available_observation_duration_s']:.3f} s",
             "",
         ]
     if name == "landing":
         lines += [
-            "모의 접지 뒤의 속력 관측은 비교하지 못함.",
-            "접지 뒤를 속력 0으로 채우지 않음.",
-            "명령을 즉시 따르는 이상적인 구동기 사용.",
+            "Post-contact speed is not compared.",
+            "No zero-speed padding after contact.",
+            "Ideal actuators follow commands without lag.",
         ]
     axes[1, 2].axis("off")
     axes[1, 2].text(0, 1, "\n".join(lines), va="top", fontsize=10)
-    fig.suptitle(f"CRS-11 {NAMES[name]}: 공개 비행 관측과 시뮬레이션", fontsize=15)
+    fig.suptitle(f"CRS-11 {NAMES[name]}: Public flight observations and simulation", fontsize=15)
     fig.tight_layout(rect=(0, 0, 1, 0.95))
     for extension in ("png", "pdf"):
         fig.savefig(folder / f"comparison.{extension}", dpi=160)
@@ -134,7 +134,7 @@ def main():
             raise ValueError(f"archived evidence changed: {file}")
     s = json.loads((source / "summary.json").read_text())
     out.mkdir(parents=True, exist_ok=False)
-    plt.rcParams.update({"font.family": "NanumGothic", "axes.unicode_minus": False})
+    plt.rcParams.update({"font.family": "DejaVu Sans", "axes.unicode_minus": True})
     reports = {}
     for name in NAMES:
         folder = out / name

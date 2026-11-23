@@ -1,16 +1,16 @@
-# Code guide / 코드 설명
+# Code guide
 
-## File map / 파일 구성
+## File map
 
 | Path | Purpose |
 |---|---|
-| project3/config/benchmark.json | Single source of common parameters and source metadata / 공통 설정 |
+| project3/config/benchmark.json | Single source of common parameters and source metadata |
 | project3/source_case.py | Recompute start geometry and event interval from pinned CRS-11 files |
 | project3/contracts.py | Immutable Estimate, LandingProblem, GuidanceCommand and Guidance protocol |
 | project3/problem.py | Load configuration and construct the common conservative force envelope |
 | project3/model.py | Standalone 3-DOF ENU dynamics, atmosphere, engine pressure and mass flow |
-| project3/zem_zev.py | Kwanwoo's unimplemented guidance entry point |
-| project3/optimization.py | Anand's unimplemented guidance entry point |
+| project3/zem_zev.py | Jaehyun's ZEM/ZEV guidance entry point |
+| project3/optimization.py | Kwanwoo's optimization guidance entry point |
 | project3/frames.py, team4_adapter.py | ENU/NED boundary and Team 4 guidance factory |
 | project3/team4_config.py | Shared JSON → Team 4 parameter mapping |
 | project3/generate_reference.py | Optional offline collocation solver; separate from online guidance |
@@ -23,7 +23,7 @@
 | src/gnc/control/, src/gnc/allocation/ | Shared attitude control and engine/actuator allocation |
 | src/sim/loop.py | Existing multirate closed-loop simulation loop |
 
-## Read saved outputs / 실행 없이 확인
+## Read saved outputs
 
 - [Figure](../../artifacts/project3/reference_check.png): trajectory, speed, thrust, mass and tilt.
 - [Summary](../../artifacts/project3/reference_summary.json): solver status; independent full/half-step checks and raw residuals.
@@ -31,9 +31,9 @@
 - [Controls](../../artifacts/project3/reference_controls.json): first-order-hold force nodes, collocation states and configuration hash.
 - [Audit](../../artifacts/project3/audit.json): source hashes, geometry consistency and implementation scope.
 
-위 결과는 팀원 모두의 출발점입니다. 팀원이 자기 변경을 검증할 때만 아래 명령을 실행하면 됩니다.
+These outputs are the shared starting point. Run the commands below when verifying your own changes.
 
-## Commands / 명령
+## Commands
 
 From the repository root, Python 3.10+:
 
@@ -55,10 +55,10 @@ python -m project3.plot_reference
 Without --cold-start, the generator uses the matching saved solution as a solver seed.
 It refuses to replace outputs if either independent replay fails.
 
-## Team 4 integration seam / 통합 지점
+## Team 4 integration seam
 
 Install the native Team 4 package with a C++ compiler using `python -m pip install -e ".[dev]"`.
-Integration owner applies the common mapping **before** building the plant or GNC:
+Anand and Philipp apply the common mapping **before** building the plant or GNC:
 
 ```python
 from omegaconf import OmegaConf
@@ -80,7 +80,7 @@ Initial throttle is set to that minimum as a declared integration assumption.
 
 The native plant retains attitude-dependent aerodynamic tables, rotational inertia, RCS and actuator dynamics.
 The offline check uses constant-Cᴅ point-mass dynamics. The mapping does **not** make them identical:
-Jaehyun must document this model mismatch, check initial attitude/rates and actuator tracking, and save the resolved native configuration.
+Anand and Philipp must document this model mismatch, check initial attitude/rates and actuator tracking, and save the resolved native configuration.
 Use one unchanged native setup for both laws; score Project 3 terminal metrics separately from legacy contact classification.
 
 For detailed original native interfaces, see [architecture](../1_architecture.md) and [adding a module](../2_adding_a_module.md).

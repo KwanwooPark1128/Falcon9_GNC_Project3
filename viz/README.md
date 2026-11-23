@@ -40,7 +40,7 @@ truth navigation. Physics propagates spherical altitude/contact, but terrain/oce
 a tangent-plane visual approximation. The current five replays pass 25 WebGL pose/actuator checks;
 these do not verify physical globe rendering or landing-leg contact. See the
 [scenario specification](../docs/reference/project2_scenario_spec.md) and
-[current results](../docs/verification/project2_segments/physics_results.md).
+[physics verification commands](../docs/reference/project2_scenario_spec.md#5-running-and-outputs).
 
 ## Ascent and rendering checks
 
@@ -50,7 +50,7 @@ With `scenario.reference.enabled=true`, newly exported replays add an amber dash
 existing viewer; ordinary runs are unchanged. The line combines observed altitude with simulated
 horizontal positions, so it is not measured 3D flight truth. Gaps and post-simulation positions
 are not filled. Re-run older comparison episodes once to include this data. See the
-[report and per-phase commands](../docs/verification/public_flight_comparison_report_ko.md).
+[observation policy and comparison tools](../docs/reference/crs11_flight_reference.md).
 
 ### Replay checks
 
@@ -77,7 +77,7 @@ reverse seeking and zero-thrust shutdown. Reports/screenshots go to
 flag exposes scene objects only for these explicit checks.
 
 For independent physics verification, run `python scripts/check_ascent_physics.py`.
-The [project guide](../docs/3_project_guide_ko.md#ascent-physics) separates verified model behavior,
+The [project guide](../docs/3_project_guide_en.md#ascent-physics) separates verified model behavior,
 schematic rendering and still-unimplemented full-flight events.
 
 ### Separation replay
@@ -101,7 +101,7 @@ python scripts/check_replay_browser.py --browser /opt/google/chrome/chrome \
 
 The extended browser run checks five separation checkpoints (including reverse seeking)
 and continuity of the retained engine's world position at the event, alongside the six
-baseline checkpoints. See [the guide](../docs/3_project_guide_ko.md#separation-physics).
+baseline checkpoints. See [the guide](../docs/3_project_guide_en.md#separation-physics).
 
 ### Attitude maneuver and boostback replay
 
@@ -123,7 +123,7 @@ python scripts/check_replay_browser.py --browser /opt/google/chrome/chrome \
 The combined browser run checks 28 states/continuity assertions, including RCS on/off,
 reverse seeks, exhaust directions, and chase framing at 1x/8x/32x. It also checks that
 the sky follows the camera without writing terrain depth. See the
-[mission guide](../docs/3_project_guide_ko.md#boostback-physics) for assumptions and results.
+[mission guide](../docs/3_project_guide_en.md#boostback-physics) for assumptions and results.
 
 ### Cold-gas display and camera tracking
 

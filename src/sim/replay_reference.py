@@ -57,7 +57,7 @@ def attach_flight_reference(doc, physics, observations, config, radius):
         altitude_offset_m=float(config.get("altitude_offset_m", 0)),
         time_offset_s=float(config.time_offset_s),
         simulation_end_s=float(physics["t"][-1]),
-        note="관측 고도 + 모의 수평 위치 · 실제 3D 관측 경로 아님",
+        note="Observed altitude + simulated horizontal position; not a measured 3D trajectory",
         segments=segments,
     )
     return doc

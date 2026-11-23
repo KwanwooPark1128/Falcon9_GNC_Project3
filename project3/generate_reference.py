@@ -1,7 +1,7 @@
 """Generate an offline, fixed-time feasibility witness (NumPy/SciPy required).
 
 Hermite-Simpson collocation with linearly interpolated force. This utility is
-separate from Anand's online optimization guidance. No global optimum is claimed.
+separate from Kwanwoo's online optimization guidance. No global optimum is claimed.
 Run: python -m project3.generate_reference [--cold-start]
 """
 

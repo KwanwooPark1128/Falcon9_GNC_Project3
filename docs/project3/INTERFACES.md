@@ -1,4 +1,4 @@
-# Guidance interface / 유도 입력·출력
+# Guidance interface
 
 Both developers implement the same methods in [contracts.py](../../project3/contracts.py):
 
@@ -7,7 +7,7 @@ guidance.initialize(problem)       # once per episode
 command = guidance.update(estimate)
 ```
 
-| Object / 항목 | Meaning / 의미 |
+| Object | Meaning |
 |---|---|
 | Estimate | time_s, position_enu_m, velocity_enu_mps, mass_kg; navigation output plus declared auxiliary mass estimate |
 | LandingProblem | Initial nominal state, target state, absolute terminal epoch, force limits, model parameters, tilt constraint and source IDs |
@@ -21,7 +21,7 @@ command = guidance.update(estimate)
 
 F is engine force, excluding gravity and drag. If a law calculates thrust acceleration aₜ, output F = m̂aₜ.
 If it calculates total desired motion acceleration, subtract model gravity/drag as appropriate before converting to force.
-중력 보상을 두 번 넣지 않습니다.
+Do not compensate for gravity twice.
 
 [team4_adapter.py](../../project3/team4_adapter.py) converts Team 4 navigation NED to ENU and returns force in NED:
 (N,E,D) → (E,N,−D). Swapping the horizontal axes preserves handedness.
@@ -31,7 +31,7 @@ Pass `x_hat` from navigation, never the plant truth record. Navigation and simul
 At τ ≤ 0, stop and report terminal status; do not extend the fixed epoch or divide by zero.
 Both laws use 511.903–845.162 kN and the 30° thrust cone; log requested and applied commands separately when limits act.
 
-## Required log / 공통 기록
+## Required log
 
 At every update: t, r̂, v̂, m̂, τ, requested/applied force, constraint/saturation status and computation time.
 Also log ZEM/ZEV for the analytical law and solver status/residuals for optimization.

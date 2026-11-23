@@ -1,7 +1,5 @@
 # RLV-Sim Code Structure and Mathematical Models
 
-[Korean version](3_project_guide_ko.md)
-
 **Current Project 2 status, 3 November 2026:** Five independently initialized phases are
 available, all on spherical rotating Earth at an assumed reference latitude of 28.6°:
 
@@ -31,10 +29,8 @@ Continuous launch-to-touchdown integration is optional and unqualified. The subs
 10 November extension adds physical IMU/GNSS/altimeter sampling and a rotating-frame
 ESKF with initialization, seed/outage studies, and covariance diagnostics (Section 8.1). Use the
 [five-phase specification](reference/project2_scenario_spec.md),
-[current results](verification/project2_segments/physics_results.md),
-[rotating-Earth equations](verification/physics_implementation_report_en.md#11-spherical-rotating-earth-verification),
-[landing verification](verification/physics_implementation_report_en.md#12-landing-added-as-the-fifth-representative-phase)
-and [TODO](TODO.md) for current scope. The detailed October overview below primarily describes
+[five-phase verification script](../scripts/check_project2_segments.py), and
+[rotating-Earth checks](../scripts/check_rotating_earth.py) for the declared scope. The detailed October overview below primarily describes
 the older fixed-Earth cases; historical run counts and results are labeled by their campaign dates.
 
 RLV-Sim is a research simulator for Falcon 9 first-stage reentry, descent, and landing, with interchangeable guidance, navigation, and control algorithms. Python handles configuration, GNC, execution scheduling, and analysis; C++ handles the six-degree-of-freedom physics and numerical integration.
@@ -126,7 +122,6 @@ RLV-Sim/
 ├── viz/                    # Replay and Frame Studio web code/assets
 ├── results/                # Per-run results
 ├── docs/                   # Architecture, extension guides, literature reviews
-├── materials/              # Reference PDFs
 ├── pyproject.toml          # Python dependencies, packaging, checks
 └── setup.py                # pybind11 C++ extension build
 ```
@@ -398,7 +393,7 @@ Prescribed-input runs use blocks based on the greatest common divisor of `horizo
 
 Main sources: `evaluate`, `engines`, `body_aero`, `fin_forces`, `actuator_derivatives`, `slosh`, and `integrate_once` in [native/plant.cpp](../src/native/plant.cpp).
 
-Requirements from [Module 4 Simulation Examples](../materials/RSLV_GNC_Module4_Simulation_Examples.pdf) map to the implementation as follows.
+Requirements from the course Module 4 Simulation Examples map to the implementation as follows.
 
 | Reference | Current implementation | Detailed section |
 |---|---|---|
@@ -441,7 +436,7 @@ body relative to the Earth-fixed reference axes; Euler dynamics and jet angular 
 the inertial rate `w_body+C_bn.T Omega`. Quaternion propagation uses the relative rate,
 and its derivative equation includes the corresponding rate-transport term. Gravity is
 central, while altitude and contact are radial. See Section 7.6 and the
-[complete equations and verification](verification/physics_implementation_report_en.md#11-spherical-rotating-earth-verification).
+[rotating-Earth verification code](../scripts/check_rotating_earth.py).
 
 The stored rigid-body state has three position components, three velocity components, four quaternion components, three angular rates, and one mass. Six degrees of freedom describes motion, not a six-element state array.
 
@@ -1705,7 +1700,7 @@ Each case is defined by **initial state + physics model + prescribed inputs + co
 
 #### A. Analytical reference cases: six scenarios
 
-`freefall_uniform`, `freefall_inverse_square`, `free_rotation`, `vacuum_burn`, `mass_depletion`, and `drag_descent` implement automatic reference checks. `validation.json` records applicability, errors, tolerances, and verdicts; `comparison.csv` and `reference.npz` retain the comparison histories. The [verification report](verification/physics_implementation_report_en.md) presents the reference equations, benchmark assumptions, and results.
+`freefall_uniform`, `freefall_inverse_square`, `free_rotation`, `vacuum_burn`, `mass_depletion`, and `drag_descent` implement automatic reference checks. `validation.json` records applicability, errors, tolerances, and verdicts; `comparison.csv` and `reference.npz` retain the comparison histories. The [analytical validation code](../src/validation/analytical.py) implements reference equations, applicability rules, and tolerances.
 
 #### B. Representative flight segments: three cases
 
@@ -1819,17 +1814,17 @@ The reentry run continued after main propellant depletion until reaching the gro
 
 ### 12.4 Recorded prescribed-input vehicle experiments
 
-After the extensions on 2026-10-21, the [vehicle experiment results](../results/vehicle_checks/2026-10-21/13-53-45) confirmed full runs and generation of logs, plots, and Replay files for all 13 scenarios. All six cases requesting an analytical reference were `passed`; the other seven were `not_requested`, as intended. Result subfolders `0`–`12` correspond, in order, to `entry_burn`, `aero_descent`, `fin_response`, `fin_deployment`, `powered_descent`, `freefall_uniform`, `freefall_inverse_square`, `free_rotation`, `vacuum_burn`, `mass_depletion`, `drag_descent`, `actuator_response`, and `coupled_6dof`.
+After the extensions on 2026-10-21, the vehicle experiment results (`../results/vehicle_checks/2026-10-21/13-53-45`) confirmed full runs and generation of logs, plots, and Replay files for all 13 scenarios. All six cases requesting an analytical reference were `passed`; the other seven were `not_requested`, as intended. Result subfolders `0`–`12` correspond, in order, to `entry_burn`, `aero_descent`, `fin_response`, `fin_deployment`, `powered_descent`, `freefall_uniform`, `freefall_inverse_square`, `free_rotation`, `vacuum_burn`, `mass_depletion`, `drag_descent`, `actuator_response`, and `coupled_6dof`.
 
-Subfolders `0`–`4` in the [integration-step comparison results](../results/convergence/2026-10-21/13-53-45) correspond to `free_rotation`, `coupled_6dof`, `entry_burn`, `fin_deployment`, and `mass_depletion`. All five experiments passed every adjacent-pair comparison at the default 2 / 1 / 0.5 ms steps. For example, the maximum position difference between the 1 ms and 0.5 ms `entry_burn` runs was approximately $3.30\times10^{-7}$ m. These numbers indicate numerical agreement under the specified settings.
+Subfolders `0`–`4` in the integration-step comparison results (`../results/convergence/2026-10-21/13-53-45`) correspond to `free_rotation`, `coupled_6dof`, `entry_burn`, `fin_deployment`, and `mass_depletion`. All five experiments passed every adjacent-pair comparison at the default 2 / 1 / 0.5 ms steps. For example, the maximum position difference between the 1 ms and 0.5 ms `entry_burn` runs was approximately $3.30\times10^{-7}$ m. These numbers indicate numerical agreement under the specified settings.
 
-These records are not comparisons against actual flight data or verification of a full-mission soft landing. The initial runs checked Replay data and file generation. Later, when correcting grid fin display inconsistencies, `fin_response` and `fin_deployment` were inspected in Chrome using both the GLB body and the default body. Checks covered dynamic fin visibility and effective deflection angles, hiding fixed GLB fins, agreement before and after deployment, and correct state when seeking backward. All 39 related physics and Replay tests passed. The [browser inspection record](../results/visual_checks/grid_fins/browser_report.json), [stowed view](../results/visual_checks/grid_fins/fin_deployment_stowed_glb.png), and [deployed view](../results/visual_checks/grid_fins/fin_deployment_deployed_glb.png) were saved. Cleaning `results/` may remove these local result links; when reproducing a run, inspect its `resolved_config.yaml` together with the verification JSON.
+These records are not comparisons against actual flight data or verification of a full-mission soft landing. The initial runs checked Replay data and file generation. Later, when correcting grid fin display inconsistencies, `fin_response` and `fin_deployment` were inspected in Chrome using both the GLB body and the default body. Checks covered dynamic fin visibility and effective deflection angles, hiding fixed GLB fins, agreement before and after deployment, and correct state when seeking backward. All 39 related physics and Replay tests passed. The browser inspection record (`../results/visual_checks/grid_fins/browser_report.json`), stowed view (`../results/visual_checks/grid_fins/fin_deployment_stowed_glb.png`), and deployed view (`../results/visual_checks/grid_fins/fin_deployment_deployed_glb.png`) were saved. Cleaning `results/` may remove these local result links; when reproducing a run, inspect its `resolved_config.yaml` together with the verification JSON.
 
 A useful first reading order is [run_single.py](../scripts/run_single.py) → [run.py](../src/sim/run.py) → [interfaces.py](../src/core/interfaces.py) → [loop.py](../src/sim/loop.py) → [open_loop.py](../src/sim/open_loop.py) for open-loop runs, or [build.py](../src/gnc/build.py) and [stack.py](../src/gnc/stack.py) for closed-loop runs → [plant.cpp](../src/native/plant.cpp).
 
 ### 12.5 Physics verification
 
-The [physical implementation verification report](verification/physics_implementation_report_en.md) presents the model assumptions, independent reference equations, acceptance criteria, and results.
+The [vehicle verification script](../scripts/check_vehicle_physics.py) checks the declared model against independent references and acceptance criteria.
 
 ```bash
 python scripts/check_propulsion.py scenario=vacuum_burn plant/thrust=vacuum

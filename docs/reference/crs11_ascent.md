@@ -10,15 +10,15 @@ The first integration milestone is implemented as `scenario=ascent`: a pre-ignit
 attached stack departs the pad, follows prescribed throttle/gimbal commands, receives
 MECO at T+145 s, and propagates to T+150 s. This scenario keeps the stack attached. `ascent_separation` extends it with an assumed
 impulse-free release at 150 s and retained-booster coast to 160 s; see the
-[separation guide](../3_project_guide_ko.md#separation-physics).
+[separation guide](../3_project_guide_en.md#separation-physics).
 The last five seconds exercise cutoff and unpowered propagation of the **attached stack**;
 they are not a reconstruction of the separated first stage.
 
 The original milestone followed physics verification → rendering → project-guide documentation.
 Flight-data validation and parameter fitting are deferred, and comparison is disabled by
 default. The [reference-data contract](crs11_flight_reference.md) remains available for that
-later work. Independent dynamics results are in
-[report Section 6](../verification/physics_implementation_report_en.md#6-ascent-physics-and-rendering-verification).
+later work. Independent dynamics checks are implemented in
+[check_ascent_physics.py](../../scripts/check_ascent_physics.py).
 Section 5 preserves the earlier, uncalibrated flight-data comparison as a historical record.
 
 ## Reproduce

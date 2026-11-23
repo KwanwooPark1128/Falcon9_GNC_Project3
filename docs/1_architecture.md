@@ -163,7 +163,7 @@ landing reference described in README, before introducing sensor/navigation erro
 
 The defaults are inverse-square gravity, layered `ussa_poly` atmosphere, geometric `dual_tank`
 mass properties, and a paired three-axis RCS layout. The equations and their correspondence with
-Module 4 pp.7–23 are documented in [the Korean physics guide](3_project_guide_ko.md#plant).
+Module 4 pp.7–23 are documented in [the physics guide](3_project_guide_en.md#plant).
 
 | Component | Configuration and state | Native result |
 |---|---|---|
@@ -221,7 +221,7 @@ angular-rate truth for a future gyro model; the public `w_body` alone is not gyr
 All five `project2_*` phases select rotating Earth at an **assumed** reference latitude 28.6°;
 each has its own surface origin. This is not a reconstructed CRS-11 geographic trajectory.
 The root default and older verification scenarios remain fixed. See
-[rotating-Earth verification](verification/physics_implementation_report_en.md#11-spherical-rotating-earth-verification).
+[rotating-Earth verification code](../scripts/check_rotating_earth.py).
 The sphere omits oblateness/J2, gravity-gradient torque, tides and precession/nutation. Existing
 GNC laws still have their documented local/flat approximations. The landing planner includes
 surface centrifugal acceleration in its constant nominal gravity, and its N/E tracking gains

@@ -1,18 +1,23 @@
 # Team B · Project 3
 
-CRS-11 공개 비행자료와 Falcon 9 공개 사양을 이용해 **ZEM/ZEV와 최적화 유도**를 같은 조건에서 비교합니다.
-Compare **ZEM/ZEV and optimization-based guidance** using one Team 4 simulator/navigation foundation.
+Compare **ZEM/ZEV and optimization-based terminal landing guidance** using public CRS-11 data, Falcon 9 specifications, and one Team 4 simulator/navigation foundation.
 
-| Read first / 먼저 볼 것 | Content / 내용 |
+| Read first | Content |
 |---|---|
-| [Problem](docs/project3/PROBLEM.md) | 시작·종말 상태, 33초의 근거, 공통 제약 / boundaries, time basis and constraints |
-| [Sources](docs/project3/SOURCES.md) | 공개자료·계산값·설계 가정 구분 / evidence versus adopted assumptions |
-| [Workflow & roles](docs/project3/DEVELOPMENT.md) | 4명별 작업과 결과물, 진행 순서 / owners, deliverables and order |
-| [Interface](docs/project3/INTERFACES.md) | 유도 입력·출력, 좌표계·단위·시각 / guidance contract |
-| [Code guide](docs/project3/CODE.md) | 파일별 역할과 실행 방법 / code map and commands |
+| [Problem](docs/project3/PROBLEM.md) | Boundary conditions, the 33 s time basis, and common constraints |
+| [Sources](docs/project3/SOURCES.md) | Public evidence, derived inputs, and adopted modelling assumptions |
+| [Workflow and roles](docs/project3/DEVELOPMENT.md) | Responsibilities, handoffs, and deliverables |
+| [Interface](docs/project3/INTERFACES.md) | Guidance inputs/outputs, frames, units, and timing |
+| [Code guide](docs/project3/CODE.md) | File map, integration points, and commands |
 
-**Stage 1–2 supplied:** shared configuration, typed contracts, Team 4 adapters, saved offline feasibility check.
-**Next:** implement both guidance laws and integrate the common Team 4 plant/sensors/navigation. The algorithm entry points intentionally raise `NotImplementedError`.
+## Responsibilities
+
+- **Kwanwoo:** initial shared setup, optimization-based guidance, and final review of both guidance implementations.
+- **Jaehyun:** ZEM/ZEV guidance implementation.
+- **Anand and Philipp:** navigation, integration, scenario design, and repeated simulation tests, jointly.
+
+**Stages 1–2 supplied by Kwanwoo:** shared configuration, typed contracts, Team 4 adapters, and a saved offline feasibility check.
+**Next:** implement both guidance laws while developing navigation/integration and the repeated-test workflow. The guidance entry points intentionally raise `NotImplementedError`.
 
 33 s comes from the dataset's landing-event annotations. It is a **project-fixed comparison time**, not a published fuel-optimal burn time. Mass and other unpublished flight quantities are declared modelling assumptions.
 
