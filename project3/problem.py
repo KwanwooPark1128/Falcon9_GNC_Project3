@@ -1,16 +1,17 @@
-"""Common configuration approval gate; the replacement case is still pending."""
+"""Load the shared flight-informed comparison case and its source metadata."""
 
 import json
 import hashlib
 from pathlib import Path
 
 from .contracts import Estimate, LandingProblem
+from .model import ModelParameters, physical_thrust_bounds
 
 DEFAULT_CONFIG = Path(__file__).parent / "config" / "benchmark.json"
 
 
 class BenchmarkNotReadyError(ValueError):
-    """The common case has not passed the literature/provenance review."""
+    """No reference trajectory is available for this case yet."""
 
 
 def read_config(path: str | Path = DEFAULT_CONFIG) -> dict:
@@ -19,17 +20,14 @@ def read_config(path: str | Path = DEFAULT_CONFIG) -> dict:
 
 
 def require_ready(config: dict) -> None:
-    if config.get("status") != "approved":
-        raise BenchmarkNotReadyError(
-            "No approved final-landing-burn benchmark. The 56 km / 83.0886 s "
-            "case and zero-minimum-thrust extension were withdrawn. "
-            "See docs/project3/LITERATURE_REVIEW.md."
-        )
+    if config.get("status") != "defined":
+        raise ValueError("The common problem definition is not available")
 
 
 def data_digest(value) -> str:
     """Canonical JSON hash, stable across Windows/Linux line endings."""
-    return hashlib.sha256(json.dumps(value,sort_keys=True,ensure_ascii=False,separators=(",",":")).encode("utf-8")).hexdigest()
+    encoded = json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
 def load_config(path: str | Path = DEFAULT_CONFIG) -> dict:
@@ -38,24 +36,29 @@ def load_config(path: str | Path = DEFAULT_CONFIG) -> dict:
     return config
 
 
-def make_problem(config: dict, ignition_state: tuple[float, ...]) -> LandingProblem:
-    """Build a case only after its state, time and net-force limits are approved.
-
-    Pressure-dependent thrust limits require an explicit adapter before this
-    constant-envelope contract can represent the replacement research model.
-    """
+def make_problem(config: dict, initial_state: tuple[float, ...] | None = None) -> LandingProblem:
+    """Use one conservative force envelope over the monotonic descent corridor."""
     require_ready(config)
-    limits = config["net_thrust_limits_n"]
-    if limits["min"] <= 0:
+    model = ModelParameters(**config["model"])
+    initial = config["initial"]
+    if initial_state is None:
+        initial_state = tuple(
+            initial["position_enu_m"] + initial["velocity_enu_mps"] + [initial["mass_kg"]]
+        )
+    maximum_altitude = initial_state[2]
+    thrust_min, _ = physical_thrust_bounds(maximum_altitude, model)
+    _, thrust_max = physical_thrust_bounds(0.0, model)
+    if model.sea_level_thrust_min_n <= 0 or thrust_min >= thrust_max:
         raise ValueError("The powered landing case requires a sourced positive thrust floor")
     return LandingProblem(
-        Estimate(0.0, ignition_state[:3], ignition_state[3:6], ignition_state[6]),
-        config["terminal_time_s"],
+        Estimate(0.0, initial_state[:3], initial_state[3:6], initial_state[6]),
+        config["time"]["duration_s"],
         config["target"]["position_enu_m"],
         config["target"]["velocity_enu_mps"],
-        (0.0, 0.0, -config["environment"]["gravity_mps2"]),
-        limits["min"],
-        limits["max"],
+        (0.0, 0.0, -model.standard_gravity_mps2),
+        thrust_min,
+        thrust_max,
         tuple(config["source_ids"]),
-        config["target"].get("vertical_velocity_interval_mps"),
+        model=model,
+        maximum_thrust_tilt_deg=config["comparison"]["maximum_thrust_tilt_deg"],
     )

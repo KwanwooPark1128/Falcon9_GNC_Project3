@@ -1,6 +1,0 @@
-{
-  "passed": false,
-  "status": "benchmark_not_ready",
-  "verification_performed": false,
-  "reason": "No approved final-landing-burn benchmark. The 56 km / 83.0886 s case and zero-minimum-thrust extension were withdrawn. See docs/project3/LITERATURE_REVIEW.md."
-}

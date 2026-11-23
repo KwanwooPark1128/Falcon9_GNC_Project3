@@ -1,0 +1,81 @@
+{
+  "config_sha256": "7c940bfd74907c26d0d4780c10257e3fa16899dee04c6d83e581475e6f68b540",
+  "controls_sha256": "2725d0e61b9cb07984a1d425fe272f710d81c4fdd0443a26d43eac5481b9d6d1",
+  "integration_step_s": 0.01,
+  "verification": {
+    "passed": true,
+    "checks": {
+      "terminal_position": true,
+      "terminal_velocity": true,
+      "common_thrust_bounds": true,
+      "physical_thrust_bounds": true,
+      "thrust_tilt": true,
+      "above_ground": true,
+      "below_start_altitude": true,
+      "monotonic_descent": true,
+      "dry_mass": true
+    },
+    "terminal_position_error_m": 0.0002663886143603296,
+    "terminal_speed_error_mps": 2.8193778423106256e-05,
+    "terminal_state_enu_si": [
+      -7.486819577704566e-05,
+      0.0,
+      -0.00025565141721083096,
+      -5.829221778400062e-06,
+      0.0,
+      -2.7584584739115403e-05,
+      29421.767655871725
+    ],
+    "fuel_used_kg": 6657.232344128275,
+    "minimum_altitude_m": -0.00025565141721083096,
+    "thrust_minimum_n": 511903.0356586558,
+    "thrust_maximum_n": 845162.1068998559,
+    "maximum_thrust_tilt_deg": 30.000000000000984,
+    "common_bound_violation_n": 5.730148404836655e-05,
+    "physical_bound_violation_n": 0.0,
+    "interpretation": "Offline 3-DOF feasibility check; not a flight reconstruction or completed guidance comparison"
+  },
+  "half_step_verification": {
+    "passed": true,
+    "checks": {
+      "terminal_position": true,
+      "terminal_velocity": true,
+      "common_thrust_bounds": true,
+      "physical_thrust_bounds": true,
+      "thrust_tilt": true,
+      "above_ground": true,
+      "below_start_altitude": true,
+      "monotonic_descent": true,
+      "dry_mass": true
+    },
+    "terminal_position_error_m": 0.00026638867801627593,
+    "terminal_speed_error_mps": 2.8193784288274718e-05,
+    "terminal_state_enu_si": [
+      -7.486821478602054e-05,
+      0.0,
+      -0.0002556514779734579,
+      -5.829222699475778e-06,
+      0.0,
+      -2.7584590539170284e-05,
+      29421.767655872067
+    ],
+    "fuel_used_kg": 6657.232344127933,
+    "minimum_altitude_m": -0.0002556514779734579,
+    "thrust_minimum_n": 511903.035652048,
+    "thrust_maximum_n": 845162.1068998559,
+    "maximum_thrust_tilt_deg": 30.000000000000984,
+    "common_bound_violation_n": 6.390927592292428e-05,
+    "physical_bound_violation_n": 0.0,
+    "interpretation": "Offline 3-DOF feasibility check; not a flight reconstruction or completed guidance comparison"
+  },
+  "solver": {
+    "method": "Hermite-Simpson / SLSQP",
+    "objective": "maximize final mass at the already fixed duration",
+    "success": true,
+    "iterations": 311,
+    "maximum_scaled_dynamics_residual": 2.0332693861924156e-14,
+    "minimum_scaled_force_slack": -2.005375865365977e-10,
+    "warm_start": false,
+    "global_optimality_claimed": false
+  }
+}

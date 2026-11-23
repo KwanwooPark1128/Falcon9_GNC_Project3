@@ -1,1 +1,0 @@
-{"angle_coefficients_rad": [1.0291407975270606, 1.2346069540211724, 1.4386162834158995, 1.5600985486120256, 1.5088638730096122, 1.5660384141058579], "duration_s": 83.0886, "force_max_n": 654000.0, "kind": "bernstein_thrust_angle", "provenance": "Independent numerical control fit; not source control data or position interpolation", "throttle_dip": 0.0}

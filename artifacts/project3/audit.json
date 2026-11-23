@@ -1,25 +1,30 @@
 {
-  "benchmark_id": "final_landing_burn_literature_review_pending",
-  "status": "pending_literature_case",
-  "ready_for_guidance_comparison": false,
-  "fixed_terminal_time_s": null,
-  "ignition_state_enu_si": null,
-  "withdrawn_case": {
-    "id": "garrido_sagliano_2021_falcon9_landing_segment",
-    "reason": "56 km / 83.0886 s does not represent the requested actual Falcon 9 final landing burn; zero-minimum-thrust extension withdrawn.",
-    "archived_config": "project3/config/archive/withdrawn_gs2021.json",
-    "archived_artifacts": "artifacts/project3/withdrawn_gs2021"
+  "source_geometry_matches": true,
+  "benchmark_id": "crs11_flight_informed_terminal_landing",
+  "definition_complete": true,
+  "source_snapshot_matches": {
+    "stage1_raw.json": true,
+    "analysed.json": true,
+    "events.json": true
   },
-  "missing_evidence": [
-    "Exact published optimized powered-burn duration for the selected case.",
-    "Complete state at landing-engine ignition for the same case, not its pre-ignition initial state.",
-    "Consistent aero/atmosphere model and pressure-dependent thrust limits in the common simulator.",
-    "Independent feasibility and constraint checks with the same nonzero thrust floor."
+  "fixed_duration_s": 33,
+  "duration_is_published_fuel_optimum": false,
+  "initial_position_enu_m": [
+    1163.0,
+    0.0,
+    4739.0
   ],
-  "literature_review": "docs/project3/LITERATURE_REVIEW.md",
-  "guidance_algorithms": {
-    "ZEMZEVGuidance": "not implemented",
-    "OptimizationGuidance": "not implemented"
-  },
-  "team4_native_integration": "Adapter contract prepared; full native plant/navigation run not verified in stage 1/2"
+  "initial_velocity_enu_mps": [
+    -137.078,
+    0.0,
+    -288.846
+  ],
+  "initial_mass_kg": 36079.0,
+  "common_force_bounds_n": [
+    511903.0357159573,
+    845162.1068994949
+  ],
+  "reference_model": "3-DOF point mass, drag, variable mass, pressure-corrected engine",
+  "guidance_implementations": "ZEM/ZEV and optimization are development entry points",
+  "native_integration": "Adapter supplied; full Team 4 closed-loop integration is a next-stage task"
 }

@@ -1,5 +1,5 @@
-# Optional: only needed to regenerate the offline feasible reference.
-# The guidance contract, configuration audit, and saved report use the standard library.
+# Optional: regenerate the offline fixed-time feasibility check and its figure.
+# Reading the case, unit tests, and replaying saved controls use only Python.
 numpy>=2.2,<3
 scipy>=1.15,<2
 matplotlib>=3.9,<4

@@ -1,4 +1,4 @@
-"""Owner: Kwanwoo. Implement only after the common problem is approved.
+"""Owner: Kwanwoo. Shared input/output and the fixed-time problem are ready.
 
 Return thrust FORCE in ENU, using estimates and the absolute terminal epoch.
 Keep ZEM, ZEV, raw acceleration, and saturation diagnostics in the result log.

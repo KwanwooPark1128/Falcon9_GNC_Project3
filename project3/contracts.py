@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 from math import isfinite, sqrt
 from typing import Mapping, Protocol
 
+from .model import ModelParameters
+
 Vector3 = tuple[float, float, float]
 
 
@@ -45,7 +47,7 @@ class Estimate:
 
 @dataclass(frozen=True)
 class LandingProblem:
-    """An approved problem supplied by configuration, never algorithm defaults.
+    """A common problem supplied by configuration, never algorithm defaults.
 
     Source IDs must identify the time AND the corresponding boundary conditions.
     Choosing a fixed time from a free-time paper is a separate design decision.
@@ -59,7 +61,8 @@ class LandingProblem:
     thrust_min_n: float
     thrust_max_n: float
     source_ids: tuple[str, ...]
-    terminal_vertical_speed_bounds_mps: tuple[float, float] | None = None
+    model: ModelParameters | None = None
+    maximum_thrust_tilt_deg: float = 90.0
 
     def __post_init__(self) -> None:
         if not isfinite(self.terminal_time_s) or self.terminal_time_s <= self.initial_estimate.time_s:
@@ -70,10 +73,8 @@ class LandingProblem:
             raise ValueError("Invalid thrust bounds")
         if not self.source_ids:
             raise ValueError("A problem must have traceable sources")
-        if self.terminal_vertical_speed_bounds_mps is not None:
-            low, high = self.terminal_vertical_speed_bounds_mps
-            if not isfinite(low) or not isfinite(high) or low > high:
-                raise ValueError("Invalid terminal vertical speed bounds")
+        if not isfinite(self.maximum_thrust_tilt_deg) or not 0 <= self.maximum_thrust_tilt_deg <= 90:
+            raise ValueError("Maximum thrust tilt must be between 0 and 90 degrees")
         for name in ("target_position_enu_m", "target_velocity_enu_mps", "gravity_enu_mps2"):
             object.__setattr__(self, name, vector3(getattr(self, name)))
 

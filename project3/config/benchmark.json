@@ -1,80 +1,148 @@
 {
-  "id": "final_landing_burn_literature_review_pending",
-  "status": "pending_literature_case",
+  "id": "crs11_flight_informed_terminal_landing",
+  "status": "defined",
   "frame": "ENU",
   "units": "SI",
-  "comparison_phase": "final landing-engine ignition to touchdown",
-  "initial_state_enu_si": null,
-  "terminal_time_s": null,
-  "withdrawn_case": {
-    "id": "garrido_sagliano_2021_falcon9_landing_segment",
-    "reason": "56 km / 83.0886 s does not represent the requested actual Falcon 9 final landing burn; zero-minimum-thrust extension withdrawn.",
-    "archived_config": "project3/config/archive/withdrawn_gs2021.json",
-    "archived_artifacts": "artifacts/project3/withdrawn_gs2021"
+  "basis": "CRS-11 webcast-derived geometry with declared research vehicle parameters; not an exact SpaceX flight reconstruction.",
+  "time": {
+    "source_start_epoch_s": 429,
+    "source_end_epoch_s": 462,
+    "duration_s": 33,
+    "basis": "Annotated landing_start/end event difference; fixing this for comparison is a project choice, not a published fuel-optimal duration."
   },
-  "candidate_evidence": {
-    "JUNG2024": {
-      "status": "candidate_not_executable",
-      "source": "https://arxiv.org/pdf/2405.01264v1",
-      "locations": "PDF section V.A-B, Tables 1, 2, 4; Eqs. 2, 8, 9, 13, 22",
-      "vehicle_description": "Falcon-9-like first-stage research model, not measured Falcon 9 flight",
-      "landing_engine_count": 1,
-      "initial_mass_kg": 36079.0,
-      "specific_impulse_s": 282.0,
-      "table_thrust_min_n": 419000.0,
-      "table_thrust_max_n": 816000.0,
-      "nozzle_exit_area_m2": 0.6648,
-      "planning_thrust_margin": 0.05,
-      "net_thrust_convention": "Planning: Tmin*(1+margin)-p(h)*Ae <= norm(F) <= Tmax*(1-margin)-p(h)*Ae; tracking omits the margin. These are not net sea-level bounds.",
-      "pre_ignition_initial_position_ned_m": {
-        "IC1": [
-          -700.0,
-          -700.0,
-          -6000.0
-        ],
-        "IC2": [
-          -780.0,
-          -590.0,
-          -6000.0
-        ]
-      },
-      "pre_ignition_initial_velocity_ned_mps": [
-        58.8,
-        58.8,
-        391.0
-      ],
-      "ic2_ignition_delay_s": 3.88,
-      "exact_powered_duration_s": null,
-      "ignition_state_enu_si": null
-    }
+  "initial": {
+    "position_enu_m": [
+      1163.0,
+      0.0,
+      4739.0
+    ],
+    "velocity_enu_mps": [
+      -137.078,
+      0.0,
+      -288.846
+    ],
+    "mass_kg": 36079.0,
+    "native_attitude_rpy_deg": [
+      0.0,
+      64.61232969616037,
+      90.0
+    ],
+    "native_body_rates_radps": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "native_attitude_basis": "Project design: nose points against the nominal velocity in the E-Up plane; not measured CRS-11 attitude. Native quaternion is body-to-NED, scalar first."
   },
-  "external_checks": {
-    "KIM_RYU2021": {
-      "source": "https://doi.org/10.5139/JKSAS.2021.49.12.997",
-      "locations": "section 2.3.5, pp.1007-1008, Fig.22",
-      "observed_ignition_altitude_range_m": [
-        1500,
-        5000
+  "target": {
+    "position_enu_m": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "velocity_enu_mps": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "model": {
+    "dry_mass_kg": 25600.0,
+    "reference_area_m2": 10.52,
+    "drag_coefficient": 0.5,
+    "vacuum_specific_impulse_s": 311.0,
+    "nozzle_exit_area_m2": 0.6648,
+    "sea_level_thrust_min_n": 481742.40093271213,
+    "sea_level_thrust_max_n": 845162.1068994949,
+    "standard_gravity_mps2": 9.80665,
+    "sea_level_pressure_pa": 101325.0,
+    "sea_level_temperature_k": 288.15,
+    "gas_constant_jpkgk": 287.05287,
+    "temperature_lapse_kpm": 0.0065,
+    "geopotential_radius_m": 6356766.0
+  },
+  "comparison": {
+    "maximum_thrust_tilt_deg": 30.0,
+    "wind_enu_mps": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "altitude_corridor_m": [
+      0.0,
+      4739.0
+    ],
+    "monotonic_descent": true,
+    "guidance_period_s": 0.1,
+    "plant_step_s": 0.01,
+    "mass_channel": "Ideal auxiliary mass estimate until a mass estimator is implemented.",
+    "force_envelope": "Constant conservative intersection of altitude-dependent physical engine bounds over the corridor; no engine shutdown before the terminal event.",
+    "control_period_s": 0.02,
+    "navigation_period_s": 0.01
+  },
+  "evaluation": {
+    "terminal_position_norm_m": 2.0,
+    "terminal_speed_mps": 2.0,
+    "basis": "Project adoption of Cranfield2025 research thresholds; norm convention is our choice, not a Falcon 9 safety requirement."
+  },
+  "reference_numerics": {
+    "control_intervals": 33,
+    "verification_step_s": 0.01,
+    "terminal_position_tolerance_m": 0.05,
+    "terminal_velocity_tolerance_mps": 0.02,
+    "constraint_tolerance_n": 1.0,
+    "ground_tolerance_m": 0.01
+  },
+  "source_ids": [
+    "CRS11_DATA",
+    "SPACEX2025",
+    "JUNG2024",
+    "CRANFIELD2025",
+    "MA2019_MODEL",
+    "USSA1976",
+    "PROJECT_DESIGN"
+  ],
+  "sources": {
+    "CRS11_DATA": {
+      "url": "https://github.com/shahar603/Telemetry-Data/tree/b245d3b81aa36b7941ec10f3f4b508999d106a6d/SpaceX%20CRS-11/JSON",
+      "kind": "webcast-derived data; raw and computed channels are distinguished",
+      "used_for": [
+        "time",
+        "initial position and velocity geometry"
       ],
-      "observed_ignition_speed_range_mps": [
-        200,
-        350
-      ],
-      "note": "Approximate observed ranges across missions, not one complete benchmark."
+      "commit": "b245d3b81aa36b7941ec10f3f4b508999d106a6d",
+      "files": {
+        "stage1_raw.json": "deaebfe4ecb311c2f589bcee7c87ace3b91de935b5dc73cd0d59bc85cba54011",
+        "analysed.json": "771e667b92c06aeef59ac5bd1b4d1aa425e33ec6f2a13a0649ccae3619a27a2a",
+        "events.json": "be6e0bd92911be2a8b2d91cfed029b45047bc6136f3c7f9dba54b5893e1ac210"
+      }
     },
     "SPACEX2025": {
-      "source": "https://www.spacex.com/assets/media/falcon-users-guide-2025-05-09.pdf",
-      "locations": "Table 2-1, printed p.9, PDF page20",
-      "sea_level_thrust_min_lbf": 108300,
-      "sea_level_thrust_max_lbf": 190000,
-      "newtons_per_lbf": 4.4482216152605,
-      "note": "M1D sea-level throttle capability, separate from Jung model; not a measured landing thrust history."
+      "url": "https://www.spacex.com/assets/media/falcon-users-guide-2025-05-09.pdf",
+      "location": "Table 2-1, printed p.9 (PDF p.20)",
+      "used_for": "M1D sea-level throttle capability 108300-190000 lbf; this does not establish the historical CRS-11 engine envelope."
+    },
+    "JUNG2024": {
+      "url": "https://arxiv.org/pdf/2405.01264v1",
+      "location": "PDF Table 1, Eqs.2,13,22",
+      "used_for": "36079 kg research mass, 10.52 m2 area, 0.6648 m2 nozzle area, pressure-correction convention. These are adopted modelling parameters, not measured CRS-11 values."
+    },
+    "CRANFIELD2025": {
+      "url": "https://doi.org/10.3390/aerospace12020111",
+      "location": "Table 1, section 4.2.1",
+      "used_for": "25600 kg research dry mass, 311 s engine specific impulse and research scoring thresholds. Treating the tabulated Isp as vacuum Isp in the pressure-corrected mass-flow model is our convention; applying these quantities here is a modelling choice."
+    },
+    "MA2019_MODEL": {
+      "url": "https://doi.org/10.13140/RG.2.2.19385.72803",
+      "location": "Table 1, Eq.18",
+      "used_for": "0.5 drag coefficient and a 60-degree minimum pitch in the research model. Converting the latter to a 30-degree thrust-vector cone here is our project adaptation, not a certified Falcon 9 constraint."
+    },
+    "USSA1976": {
+      "url": "https://ntrs.nasa.gov/citations/19770009539",
+      "used_for": "Tropospheric pressure/density and standard physical constants."
+    },
+    "PROJECT_DESIGN": {
+      "used_for": "Planar ground-track embedding in ENU; zero cross-track and wind; constant conservative thrust envelope; 33 s common fixed time; model parameter adoption; source-data-derived state treated as exact nominal model input; numerical resolution and scoring norm. Initial nose direction opposes velocity; zero body rates; 0.02 s control and 0.01 s navigation ticks are common integration settings. Native initial throttle is set to the derived minimum engine setting."
     }
-  },
-  "missing_evidence": [
-    "Exact published optimized powered-burn duration for the selected case.",
-    "Complete state at landing-engine ignition for the same case, not its pre-ignition initial state.",
-    "Consistent aero/atmosphere model and pressure-dependent thrust limits in the common simulator.",
-    "Independent feasibility and constraint checks with the same nonzero thrust floor."
-  ]
+  }
 }

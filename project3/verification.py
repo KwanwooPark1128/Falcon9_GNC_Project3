@@ -1,35 +1,163 @@
-"""Standard-library-only replay of the saved continuous force profile."""
+"""Independent RK4 replay of the saved force history; no solver dependencies."""
+
+import bisect
+import hashlib
 import json
+import math
 from pathlib import Path
-from .problem import data_digest, read_config, require_ready
-from .reference_dynamics import ignition_state
-from .profile_verification import verify_profile
 
-ARTIFACTS=Path(__file__).resolve().parents[1]/'artifacts'/'project3'
+from .model import derivative, physical_thrust_bounds
+from .problem import BenchmarkNotReadyError, data_digest, load_config, make_problem
+from .source_case import extract_case
 
-
-def replay(config,max_step=None):
-    require_ready(config)
-    summary=json.loads((ARTIFACTS/'reference_summary.json').read_text(encoding='utf-8'))
-    if data_digest(config)!=summary['config_sha256']:
-        raise ValueError('Saved reference has a different configuration; regenerate it')
-    profile_bytes=(ARTIFACTS/'reference_profile.json').read_bytes()
-    if data_digest(json.loads(profile_bytes))!=summary['profile_sha256']:
-        raise ValueError('Saved reference profile hash differs from the verified profile')
-    profile=json.loads(profile_bytes)
-    _,metrics=verify_profile(config,ignition_state(config),profile,
-        max_step or config['numerics']['verification_integration_step_s'])
-    return {'passed':metrics['feasible'],**metrics}
+ROOT = Path(__file__).resolve().parents[1]
+ARTIFACTS = ROOT / "artifacts" / "project3"
 
 
-def audit():
-    config=read_config()
-    return {'benchmark_id':config['id'],'status':config['status'],
-        'ready_for_guidance_comparison':False,
-        'fixed_terminal_time_s':None,
-        'ignition_state_enu_si':None,
-        'withdrawn_case':config['withdrawn_case'],
-        'missing_evidence':config['missing_evidence'],
-        'literature_review':'docs/project3/LITERATURE_REVIEW.md',
-        'guidance_algorithms':{'ZEMZEVGuidance':'not implemented','OptimizationGuidance':'not implemented'},
-        'team4_native_integration':'Adapter contract prepared; full native plant/navigation run not verified in stage 1/2'}
+def audit() -> dict:
+    config = load_config()
+    problem = make_problem(config)
+    source = config["sources"]["CRS11_DATA"]
+    matches = {
+        name: hashlib.sha256((ROOT / "data/reference/crs11" / name).read_bytes()).hexdigest() == digest
+        for name, digest in source["files"].items()
+    }
+    extracted = extract_case()
+    geometry_matches = (
+        math.dist(extracted["initial_position_enu_m"], problem.initial_estimate.position_enu_m) < 1e-8
+        and math.dist(
+            extracted["initial_velocity_enu_mps"], problem.initial_estimate.velocity_enu_mps
+        ) < 1e-8
+        and extracted["event_interval_s"] == problem.terminal_time_s
+    )
+    return {
+        "source_geometry_matches": geometry_matches,
+        "benchmark_id": config["id"],
+        "definition_complete": True,
+        "source_snapshot_matches": matches,
+        "fixed_duration_s": problem.terminal_time_s,
+        "duration_is_published_fuel_optimum": False,
+        "initial_position_enu_m": problem.initial_estimate.position_enu_m,
+        "initial_velocity_enu_mps": problem.initial_estimate.velocity_enu_mps,
+        "initial_mass_kg": problem.initial_estimate.mass_kg,
+        "common_force_bounds_n": [problem.thrust_min_n, problem.thrust_max_n],
+        "reference_model": "3-DOF point mass, drag, variable mass, pressure-corrected engine",
+        "guidance_implementations": "ZEM/ZEV and optimization are development entry points",
+        "native_integration": "Adapter supplied; full Team 4 closed-loop integration is a next-stage task",
+    }
+
+
+def force_at(profile: dict, time_s: float) -> tuple[float, float, float]:
+    """First-order hold, including both endpoints of the powered interval."""
+    times = profile["times_s"]
+    forces = profile["forces_enu_n"]
+    index = max(0, min(len(times) - 2, bisect.bisect_right(times, time_s) - 1))
+    fraction = (time_s - times[index]) / (times[index + 1] - times[index])
+    fraction = max(0.0, min(1.0, fraction))
+    return tuple(a + fraction * (b - a) for a, b in zip(forces[index], forces[index + 1]))
+
+
+def integrate_profile(config: dict, profile: dict, step_s: float) -> list[tuple]:
+    problem = make_problem(config)
+    duration = problem.terminal_time_s
+    times, forces = profile["times_s"], profile["forces_enu_n"]
+    if (len(times) < 2 or len(times) != len(forces)
+            or times[0] != 0 or times[-1] != duration
+            or not all(math.isfinite(t) for t in times)
+            or not all(a < b for a, b in zip(times, times[1:]))
+            or not all(len(force) == 3 and all(math.isfinite(x) for x in force)
+                       for force in forces)):
+        raise ValueError("Force profile must span the common epoch with finite ordered nodes")
+    if step_s <= 0 or not math.isfinite(step_s):
+        raise ValueError("Integration step must be positive and finite")
+    count = round(duration / step_s)
+    if count < 1 or abs(count * step_s - duration) > 1e-9:
+        raise ValueError("Integration step must divide the fixed duration")
+    estimate = problem.initial_estimate
+    state = (*estimate.position_enu_m, *estimate.velocity_enu_mps, estimate.mass_kg)
+    rows = []
+    for index in range(count + 1):
+        time_s = index * step_s
+        rows.append((time_s, *state, *force_at(profile, time_s)))
+        if index == count:
+            break
+
+        def rate(values, offset):
+            return derivative(values, force_at(profile, time_s + offset), problem.model)
+
+        def shift(values, fraction):
+            return tuple(x + fraction * step_s * dx for x, dx in zip(state, values))
+
+        k1 = rate(state, 0)
+        k2 = rate(shift(k1, 0.5), step_s / 2)
+        k3 = rate(shift(k2, 0.5), step_s / 2)
+        k4 = rate(shift(k3, 1), step_s)
+        state = tuple(
+            x + step_s * (a + 2 * b + 2 * c + d) / 6
+            for x, a, b, c, d in zip(state, k1, k2, k3, k4)
+        )
+    return rows
+
+
+def profile_metrics(config: dict, rows: list[tuple]) -> dict:
+    problem = make_problem(config)
+    limits = config["reference_numerics"]
+    last = rows[-1]
+    position_error = math.dist(last[1:4], problem.target_position_enu_m)
+    velocity_error = math.dist(last[4:7], problem.target_velocity_enu_mps)
+    magnitudes = [math.sqrt(sum(x * x for x in row[8:11])) for row in rows]
+    tilts = [
+        math.degrees(math.acos(max(-1.0, min(1.0, row[10] / magnitude))))
+        if magnitude > 0 else 180.0
+        for row, magnitude in zip(rows, magnitudes)
+    ]
+    common_violation = max(
+        max(problem.thrust_min_n - value, value - problem.thrust_max_n, 0.0)
+        for value in magnitudes
+    )
+    physical_violation = max(
+        max(low - value, value - high, 0.0)
+        for row, value in zip(rows, magnitudes)
+        for low, high in [physical_thrust_bounds(row[3], problem.model)]
+    )
+    ground_tolerance = limits["ground_tolerance_m"]
+    checks = {
+        "terminal_position": position_error <= limits["terminal_position_tolerance_m"],
+        "terminal_velocity": velocity_error <= limits["terminal_velocity_tolerance_mps"],
+        "common_thrust_bounds": common_violation <= limits["constraint_tolerance_n"],
+        "physical_thrust_bounds": physical_violation <= limits["constraint_tolerance_n"],
+        "thrust_tilt": max(tilts) <= problem.maximum_thrust_tilt_deg + 1e-6,
+        "above_ground": min(row[3] for row in rows) >= -ground_tolerance,
+        "below_start_altitude": max(row[3] for row in rows) <= rows[0][3] + ground_tolerance,
+        "monotonic_descent": max(row[6] for row in rows) <= limits["terminal_velocity_tolerance_mps"],
+        "dry_mass": min(row[7] for row in rows) >= problem.model.dry_mass_kg,
+    }
+    return {
+        "passed": all(checks.values()),
+        "checks": checks,
+        "terminal_position_error_m": position_error,
+        "terminal_speed_error_mps": velocity_error,
+        "terminal_state_enu_si": list(last[1:8]),
+        "fuel_used_kg": rows[0][7] - last[7],
+        "minimum_altitude_m": min(row[3] for row in rows),
+        "thrust_minimum_n": min(magnitudes),
+        "thrust_maximum_n": max(magnitudes),
+        "maximum_thrust_tilt_deg": max(tilts),
+        "common_bound_violation_n": common_violation,
+        "physical_bound_violation_n": physical_violation,
+        "interpretation": "Offline 3-DOF feasibility check; not a flight reconstruction or completed guidance comparison",
+    }
+
+
+def replay(config: dict | None = None, step_s: float | None = None) -> dict:
+    config = config or load_config()
+    path = ARTIFACTS / "reference_controls.json"
+    if not path.exists():
+        raise BenchmarkNotReadyError("Generate the offline reference before replaying it")
+    profile = json.loads(path.read_text(encoding="utf-8"))
+    if profile["config_sha256"] != data_digest(config):
+        raise ValueError("Saved controls belong to a different configuration")
+    if step_s is None:
+        step_s = config["reference_numerics"]["verification_step_s"]
+    metrics = profile_metrics(config, integrate_profile(config, profile, step_s))
+    return {"integration_step_s": step_s, **metrics}

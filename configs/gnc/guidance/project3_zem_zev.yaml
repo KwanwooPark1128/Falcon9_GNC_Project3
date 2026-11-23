@@ -1,0 +1,8 @@
+# Project 3 shared case. The algorithm entry point is intentionally unimplemented.
+powered_descent_method: project3_zem_zev
+project3_method: zem_zev
+attitude_tilt_max_deg: ??? # assigned by project3.team4_config.common_overrides
+aero_steer_gain: 0.0
+aero_tilt_max_deg: 10.0
+law:
+  _target_: project3.team4_adapter.build

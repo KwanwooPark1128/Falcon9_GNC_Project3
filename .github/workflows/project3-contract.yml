@@ -1,9 +1,9 @@
-name: Project 3 common contract
+name: Project 3 contracts and point-mass reference
 on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  contracts-and-benchmark-status:
+  contracts-and-reference:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -12,3 +12,4 @@ jobs:
           python-version: '3.12'
       - run: python -m unittest discover -s project3/tests -v
       - run: python -m project3 audit
+      - run: python -m project3 verify

@@ -38,3 +38,15 @@ class Team4GuidanceAdapter:
             raise ValueError("Navigation and simulator epochs disagree")
         command = self.guidance.update(estimate)
         return thrust_for_team4(command), memory
+
+
+def build(ctx):
+    """Team 4 Hydra factory; both developers receive the identical problem."""
+    from .optimization import OptimizationGuidance
+    from .problem import load_config, make_problem
+    from .zem_zev import ZEMZEVGuidance
+
+    methods = {"zem_zev": ZEMZEVGuidance, "optimization": OptimizationGuidance}
+    guidance = methods[str(ctx.cfg.project3_method)]()
+    guidance.initialize(make_problem(load_config()))
+    return Team4GuidanceAdapter(guidance)
