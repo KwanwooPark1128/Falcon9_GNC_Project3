@@ -1,0 +1,5 @@
+# Optional: only needed to regenerate the offline feasible reference.
+# The guidance contract, configuration audit, and saved report use the standard library.
+numpy>=2.2,<3
+scipy>=1.15,<2
+matplotlib>=3.9,<4

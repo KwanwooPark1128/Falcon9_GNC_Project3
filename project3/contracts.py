@@ -1,0 +1,104 @@
+"""Shared Project 3 guidance contract; no truth-state access or vehicle defaults.
+
+SI units. Vectors use local ENU (East, North, Up), relative to the target.
+All times are seconds since the common episode epoch, including terminal_time_s.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from math import isfinite, sqrt
+from typing import Mapping, Protocol
+
+Vector3 = tuple[float, float, float]
+
+
+def vector3(value: object) -> Vector3:
+    """Copy an array-like value so callers cannot mutate a guidance input."""
+    result = tuple(float(x) for x in value)  # type: ignore[union-attr]
+    if len(result) != 3 or not all(isfinite(x) for x in result):
+        raise ValueError("Expected three finite components")
+    return result  # type: ignore[return-value]
+
+
+def norm(value: Vector3) -> float:
+    return sqrt(sum(x * x for x in value))
+
+
+@dataclass(frozen=True)
+class Estimate:
+    """Navigation output. Mass is an explicitly supplied auxiliary estimate."""
+
+    time_s: float
+    position_enu_m: Vector3
+    velocity_enu_mps: Vector3
+    mass_kg: float
+
+    def __post_init__(self) -> None:
+        if not isfinite(self.time_s) or self.time_s < 0:
+            raise ValueError("time_s must be finite and nonnegative")
+        if not isfinite(self.mass_kg) or self.mass_kg <= 0:
+            raise ValueError("mass_kg must be finite and positive")
+        object.__setattr__(self, "position_enu_m", vector3(self.position_enu_m))
+        object.__setattr__(self, "velocity_enu_mps", vector3(self.velocity_enu_mps))
+
+
+@dataclass(frozen=True)
+class LandingProblem:
+    """An approved problem supplied by configuration, never algorithm defaults.
+
+    Source IDs must identify the time AND the corresponding boundary conditions.
+    Choosing a fixed time from a free-time paper is a separate design decision.
+    """
+
+    initial_estimate: Estimate
+    terminal_time_s: float
+    target_position_enu_m: Vector3
+    target_velocity_enu_mps: Vector3
+    gravity_enu_mps2: Vector3
+    thrust_min_n: float
+    thrust_max_n: float
+    source_ids: tuple[str, ...]
+    terminal_vertical_speed_bounds_mps: tuple[float, float] | None = None
+
+    def __post_init__(self) -> None:
+        if not isfinite(self.terminal_time_s) or self.terminal_time_s <= self.initial_estimate.time_s:
+            raise ValueError("Terminal epoch must follow the initial epoch")
+        if not all(isfinite(x) for x in (self.thrust_min_n, self.thrust_max_n)):
+            raise ValueError("Thrust bounds must be finite")
+        if self.thrust_min_n < 0 or self.thrust_max_n <= 0 or self.thrust_min_n > self.thrust_max_n:
+            raise ValueError("Invalid thrust bounds")
+        if not self.source_ids:
+            raise ValueError("A problem must have traceable sources")
+        if self.terminal_vertical_speed_bounds_mps is not None:
+            low, high = self.terminal_vertical_speed_bounds_mps
+            if not isfinite(low) or not isfinite(high) or low > high:
+                raise ValueError("Invalid terminal vertical speed bounds")
+        for name in ("target_position_enu_m", "target_velocity_enu_mps", "gravity_enu_mps2"):
+            object.__setattr__(self, name, vector3(getattr(self, name)))
+
+    def time_to_go_s(self, estimate: Estimate) -> float:
+        """Signed remaining time: an overrun must remain visible to the caller."""
+        return self.terminal_time_s - estimate.time_s
+
+
+@dataclass(frozen=True)
+class GuidanceCommand:
+    """Inertial thrust force in N; gravity is NOT included in this force.
+
+    Keep requested and applied thrust separate in the simulation log. A command
+    is never silently clipped by this contract. The actuator layer owns limits.
+    """
+
+    thrust_enu_n: Vector3
+    status: str = "ok"
+    diagnostics: Mapping[str, float | str] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "thrust_enu_n", vector3(self.thrust_enu_n))
+
+
+class Guidance(Protocol):
+    def initialize(self, problem: LandingProblem) -> None: ...
+
+    def update(self, estimate: Estimate) -> GuidanceCommand: ...

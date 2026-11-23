@@ -7,6 +7,8 @@ __pycache__/
 build/
 dist/
 .venv/
+.project3_deps/
+.project3_plot_cache/
 *.egg-info/
 .pytest_cache/
 .ruff_cache/
