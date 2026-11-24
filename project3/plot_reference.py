@@ -9,6 +9,7 @@ from .verification import ARTIFACTS
 
 def main():
     import matplotlib
+
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     import numpy as np
@@ -25,7 +26,9 @@ def main():
     figure, axes = plt.subplots(2, 3, figsize=(12, 6.6), constrained_layout=True)
     axes[0, 0].plot(east / 1000, up / 1000)
     axes[0, 0].scatter([0], [0], marker="x", color="black", label="Target")
-    axes[0, 0].set(xlabel="Ground-track offset [km]", ylabel="Height [km]", title="Nominal model trajectory")
+    axes[0, 0].set(
+        xlabel="Ground-track offset [km]", ylabel="Height [km]", title="Nominal model trajectory"
+    )
     axes[0, 1].plot(time, data[:, 4], label="Ground track")
     axes[0, 1].plot(time, data[:, 6], label="Up")
     axes[0, 1].set(xlabel="Time [s]", ylabel="Velocity [m/s]", title="Velocity")
@@ -35,10 +38,14 @@ def main():
         axes[0, 2].axhline(bound / 1000, color="black", linestyle="--", linewidth=0.8)
     axes[0, 2].set(xlabel="Time [s]", ylabel="Net thrust [kN]", title="Common force envelope")
     axes[1, 0].plot(time, data[:, 7] / 1000)
-    axes[1, 0].axhline(problem.model.dry_mass_kg / 1000, color="black", linestyle="--", linewidth=0.8)
+    axes[1, 0].axhline(
+        problem.model.minimum_mass_kg / 1000, color="black", linestyle="--", linewidth=0.8
+    )
     axes[1, 0].set(xlabel="Time [s]", ylabel="Mass [t]", title="Variable mass")
     axes[1, 1].plot(time, tilt)
-    axes[1, 1].axhline(problem.maximum_thrust_tilt_deg, color="black", linestyle="--", linewidth=0.8)
+    axes[1, 1].axhline(
+        problem.maximum_thrust_tilt_deg, color="black", linestyle="--", linewidth=0.8
+    )
     axes[1, 1].set(xlabel="Time [s]", ylabel="Thrust tilt [deg]", title="Thrust direction")
     result = summary["verification"]
     text = (
@@ -56,7 +63,9 @@ def main():
     axes[1, 2].text(0, 0.95, text, va="top", fontsize=10, linespacing=1.6)
     for axis in axes.flat[:5]:
         axis.grid(alpha=0.2)
-    figure.suptitle("Team B | CRS-11-informed terminal landing | offline feasibility witness", fontsize=14)
+    figure.suptitle(
+        "Team B | CRS-11-informed terminal landing | offline feasibility witness", fontsize=14
+    )
     figure.savefig(ARTIFACTS / "reference_check.png", dpi=170)
     plt.close(figure)
 

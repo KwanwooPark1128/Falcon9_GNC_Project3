@@ -16,12 +16,19 @@ class ModelParameters:
     nozzle_exit_area_m2: float
     sea_level_thrust_min_n: float
     sea_level_thrust_max_n: float
+    rcs_reserve_kg: float = 200.0
+    gravity_radius_m: float = 6371000.0
+    gravity_mu_m3ps2: float = 3.986004418e14
     standard_gravity_mps2: float = 9.80665
     sea_level_pressure_pa: float = 101325.0
     sea_level_temperature_k: float = 288.15
     gas_constant_jpkgk: float = 287.05287
     temperature_lapse_kpm: float = 0.0065
     geopotential_radius_m: float = 6356766.0
+
+    @property
+    def minimum_mass_kg(self):
+        return self.dry_mass_kg + self.rcs_reserve_kg
 
 
 def atmosphere(altitude_m: float, model: ModelParameters) -> tuple[float, float]:
@@ -38,9 +45,9 @@ def atmosphere(altitude_m: float, model: ModelParameters) -> tuple[float, float]
     exponent = model.standard_gravity_mps2 / (
         model.gas_constant_jpkgk * model.temperature_lapse_kpm
     )
-    pressure = model.sea_level_pressure_pa * (
-        temperature / model.sea_level_temperature_k
-    ) ** exponent
+    pressure = (
+        model.sea_level_pressure_pa * (temperature / model.sea_level_temperature_k) ** exponent
+    )
     return pressure, pressure / (model.gas_constant_jpkgk * temperature)
 
 
@@ -61,16 +68,18 @@ def derivative(state: State, force: Force, model: ModelParameters) -> State:
     pressure, density = atmosphere(altitude, model)
     speed = sqrt(ve * ve + vn * vn + vu * vu)
     drag = 0.5 * density * model.drag_coefficient * model.reference_area_m2 * speed
-    gravity = model.standard_gravity_mps2 * (
-        model.geopotential_radius_m / (model.geopotential_radius_m + altitude)
-    ) ** 2
+    gravity = model.gravity_mu_m3ps2 / (model.gravity_radius_m + altitude) ** 2
     thrust = sqrt(sum(component * component for component in force))
     vacuum_equivalent = thrust + pressure * model.nozzle_exit_area_m2
-    mass_rate = -vacuum_equivalent / (
-        model.vacuum_specific_impulse_s * model.standard_gravity_mps2
+    mass_rate = (
+        0.0
+        if thrust == 0
+        else -vacuum_equivalent / (model.vacuum_specific_impulse_s * model.standard_gravity_mps2)
     )
     return (
-        ve, vn, vu,
+        ve,
+        vn,
+        vu,
         (force[0] - drag * ve) / mass,
         (force[1] - drag * vn) / mass,
         (force[2] - drag * vu) / mass - gravity,
@@ -80,7 +89,7 @@ def derivative(state: State, force: Force, model: ModelParameters) -> State:
 
 def rk4_step(state: State, force: Force, step_s: float, model: ModelParameters) -> State:
     def shifted(rate: State, fraction: float) -> State:
-        return tuple(x + step_s * fraction * dx for x, dx in zip(state, rate))
+        return tuple(x + step_s * fraction * dx for x, dx in zip(state, rate, strict=True))
 
     k1 = derivative(state, force, model)
     k2 = derivative(shifted(k1, 0.5), force, model)
@@ -88,5 +97,5 @@ def rk4_step(state: State, force: Force, step_s: float, model: ModelParameters) 
     k4 = derivative(shifted(k3, 1.0), force, model)
     return tuple(
         x + step_s * (a + 2 * b + 2 * c + d) / 6
-        for x, a, b, c, d in zip(state, k1, k2, k3, k4)
+        for x, a, b, c, d in zip(state, k1, k2, k3, k4, strict=True)
     )

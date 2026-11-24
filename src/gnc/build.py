@@ -14,6 +14,7 @@ import numpy as np
 from hydra.utils import instantiate
 from omegaconf import OmegaConf
 
+from core.atmosphere import standard_pressure
 from core.interfaces import Phase
 from gnc.context import GncContext
 from gnc.guidance.aero_descent import AeroDescentGuidance
@@ -147,6 +148,10 @@ def default_nominal(params, alloc, atmosphere_model: str) -> dict:
     return {
         "thrust_vac": thrust_vac_each,  # per-engine (allocation)
         "p_sea": p_sea,
+        "pressure_at_altitude": (
+            standard_pressure
+            if bool(alloc.get("pressure_matches_atmosphere", False)) else None
+        ),
         "nozzle_exit_area": a_e,
         "throttle_min": float(params.engines.throttle_min[0]),
         "n_engines": n_engines,

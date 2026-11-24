@@ -1,29 +1,38 @@
 # Sources and adopted assumptions
 
-All executable values and source IDs are in [benchmark.json](../../project3/config/benchmark.json).
-The [problem definition](PROBLEM.md) identifies which quantities are source data, derived inputs or project choices.
+Executable values and source IDs are centralized in [benchmark.json](../../project3/config/benchmark.json).
+The [problem definition](PROBLEM.md) separates source data, derived quantities and project choices.
 
 ## References
 
-| ID | Source and exact location | Use in this project |
+| ID | Source and location | Use |
 |---|---|---|
 | [1] CRS11_DATA | [shahar603, Telemetry-Data, CRS-11 JSON](https://github.com/shahar603/Telemetry-Data/tree/b245d3b81aa36b7941ec10f3f4b508999d106a6d/SpaceX%20CRS-11/JSON), commit b245d3b…; events.json, stage1_raw.json, analysed.json | Event interval and processed starting geometry; webcast-derived rather than onboard telemetry |
-| [2] SPACEX2025 | [SpaceX, Falcon User’s Guide, May 2025](https://www.spacex.com/assets/media/falcon-users-guide-2025-05-09.pdf), Table 2-1, printed p.9 (PDF p.20) | Current M1D sea-level throttle capability, 108,300–190,000 lbf |
+| [2] SPACEX2025 | [SpaceX, Falcon User’s Guide, May 2025](https://www.spacex.com/assets/media/falcon-users-guide-2025-05-09.pdf), Table 2-1, printed p.9 (PDF p.20) | Current M1D sea-level capability, 108,300–190,000 lbf |
 | [3] JUNG2024 | [Jung et al., Model Predictive Guidance for Fuel-Optimal Landing of Reusable Launch Vehicles, arXiv v1 (2024)](https://arxiv.org/pdf/2405.01264v1), Table 1; Eqs.2,13,22 | Research mass 36,079 kg, areas 10.52 / 0.6648 m² and pressure-correction convention |
-| [4] CRANFIELD2025 | [Zaragoza Prous et al., Aerospace 12(2), 111 (2025)](https://doi.org/10.3390/aerospace12020111), Table 1; §4.2.1 | Research dry mass 25,600 kg, engine Iₛₚ 311 s (adopted as vacuum Iₛₚ by project convention), and 2 m / 2 m/s scoring thresholds |
-| [5] MA2019_MODEL | [Ma et al., Six-Degree-of-Freedom Trajectory Optimization for Powered Landing of Reusable Rockets, 2019 preprint](https://doi.org/10.13140/RG.2.2.19385.72803), Table 1; Eq.18 | Cᴅ = 0.5 and 60° minimum pitch; using a 30° force cone is our adaptation |
-| [6] USSA1976 | [U.S. Standard Atmosphere, 1976, NASA-TM-X-74335](https://ntrs.nasa.gov/citations/19770009539) | Troposphere pressure/density and standard constants |
-| [7] KARI2021 | [Kim and Ryu, SpaceX Falcon 9 Flight-Data Analysis, JKSAS 49(12), 997–1010 (2021)](https://journal2.ksas.or.kr/UPFILE/PUBLICATION_FILE/J2021049/491205.pdf), §2.3.5, pp.1007–1008, Fig.22; DOI 10.5139/JKSAS.2021.49.12.997 | Cross-mission landing ignition range; a plausibility check, not an exact CRS-11 state |
-| Method reading | [Blackmore, Autonomous Precision Landing of Space Rockets, Frontiers of Engineering (2017), pp.33–42](https://www.nationalacademies.org/read/23659/chapter/10) | Guidance/optimization background; no vehicle number or fixed time is taken from it |
+| [4] CRANFIELD2025 | [Zaragoza Prous et al., Aerospace 12(2), 111 (2025)](https://doi.org/10.3390/aerospace12020111), Table 1; §4.2.1 | Research dry mass 25,600 kg, engine Iₛₚ 311 s and 2 m / 2 m/s thresholds |
+| [5] MA2019_MODEL | [Ma et al., Six-Degree-of-Freedom Trajectory Optimization for Powered Landing of Reusable Rockets, 2019 preprint](https://doi.org/10.13140/RG.2.2.19385.72803), Table 1; Eq.18 | Cᴅ = 0.5 and 60° minimum pitch; 30° force cone here is a project adaptation |
+| [6] USSA1976 | [U.S. Standard Atmosphere, 1976, NASA-TM-X-74335](https://ntrs.nasa.gov/citations/19770009539) | Tropospheric pressure/density and atmosphere constants |
+| [7] KARI2021 | [Kim and Ryu, SpaceX Falcon 9 Flight-Data Analysis, JKSAS 49(12), 997–1010 (2021)](https://journal2.ksas.or.kr/UPFILE/PUBLICATION_FILE/J2021049/491205.pdf), §2.3.5, pp.1007–1008, Fig.22; DOI 10.5139/JKSAS.2021.49.12.997 | Cross-mission ignition range as a plausibility check |
+| [8] IERS_CONSTANTS | [IERS EOP Centre, Useful Constants](https://hpiers.obspm.fr/eop-pc/models/constants.html), Gravitational constants, geocentric constant GM | μ = 3.986004418 × 10¹⁴ m³/s² |
+| TEAM4 | [RLV-Sim-2026](https://github.com/tiel2/RLV-Sim-2026/tree/30fa6c4696d9e8093e4029ada0976e01e1ce546e), retained simulator foundation | Native plant, attitude controller, sensor/ESKF architecture, 6,371,000 m spherical gravity radius, 200 kg initial RCS reserve and reference-follower tracking gains |
+| Method reading | [Blackmore, Autonomous Precision Landing of Space Rockets, Frontiers of Engineering (2017), pp.33–42](https://www.nationalacademies.org/read/23659/chapter/10) | Optimization background; no numerical vehicle condition or fixed time is taken from it |
 
-## Data provenance
+## What is measured, calculated or chosen
 
-- **Webcast-derived data:** nearest raw initial altitude/speed and source event annotations.
-- **Provider-computed data:** horizontal/vertical velocity and downrange. Model E₀ is the difference between two downrange samples.
-- **Adopted research values:** masses, Iₛₚ, areas, Cᴅ and tilt/scoring restrictions; applying them to this case is our assumption.
-- **Project choices:** 33 s fixed time, target zero velocity, flat pad, planar orientation, zero wind, initial attitude/rates, conservative common force envelope, clocks and numerical tolerances.
+- Webcast-derived channels provide the nearest raw initial altitude/speed. Source event annotations define the 429–462 s interval.
+- Provider reconstruction supplies horizontal/vertical velocity and downrange. Model E₀ is the difference between processed downrange at 429 and 462 s.
+- Adopted research values supply masses, Iₛₚ, areas and Cᴅ. The 311 s tabulated engine Iₛₚ is interpreted as vacuum Iₛₚ by project convention; [4] does not establish that interpretation.
+- Project choices include fixing 33 s, the zero position/velocity target, planar ENU embedding, flat stationary pad, initial attitude/rates, no wind, a constant conservative force envelope, force cone and scoring norms.
+- Integration design includes command holds/clocks, ideal actuators, matched point-mass native aero, disabled fins/RCS, the protected RCS reserve, continuous pointing with 2 deg/s slew, numerical tolerances and the derived 47 N control-hold margin.
+- Reference-fixture choices include 5% force-span reserve and a 25° planning cone. They provide tracking authority and do not restrict either submitted guidance law or establish full-problem fuel optimality.
 
-The raw sample is at 428.995 s, while processed state and event annotations use 429 s. They are not the same measurement channel.
-Neither the exact six-degree-of-freedom ignition state nor a certified CRS-11 fuel-optimal burn duration is provided by these sources.
+The [problem](PROBLEM.md#shared-physics-and-force-convention) gives the hydrostatic derivation and applicability of the hold margin. The constant force envelope is calculated from sourced sea-level anchors and the declared atmosphere/nozzle model.
 
-The three data files are vendored in [data/reference/crs11](../../data/reference/crs11), with their original license. Their SHA-256 values are in configuration and checked by `python -m project3 audit`.
+Current 2025 capability does not establish the 2017 CRS-11 throttle envelope. The raw sample at 428.995 s and processed state/event epoch at 429 s are distinct channels. Exact six-degree-of-freedom ignition telemetry and a certified optimal burn duration are not supplied by these sources.
+
+## Reproducibility
+
+The three source JSON files are vendored in [data/reference/crs11](../../data/reference/crs11), with their original license. Configuration pins their commit and SHA-256 values; `python -m project3 audit` verifies them and reproduces the boundary extraction.
+
+Saved held-force controls and native fixture scores include the common configuration hash. [CODE.md](CODE.md) gives regeneration and execution commands. Every future stress-test range must have a source or be labelled a designed experiment.

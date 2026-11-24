@@ -6,9 +6,13 @@ Report solver status, relaxation residuals, constraint residuals, and runtime.
 """
 
 from .contracts import Estimate, GuidanceCommand, LandingProblem
+from .problem import load_config
 
 
 class OptimizationGuidance:
+    def __init__(self, config: dict | None = None) -> None:
+        self.config = config or load_config()
+
     def initialize(self, problem: LandingProblem) -> None:
         self.problem = problem
 

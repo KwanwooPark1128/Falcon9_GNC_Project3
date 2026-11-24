@@ -1,6 +1,7 @@
 # Project 3 shared case. The algorithm entry point is intentionally unimplemented.
 powered_descent_method: project3_optimization
 project3_method: optimization
+project3_config: ???
 attitude_tilt_max_deg: ??? # assigned by project3.team4_config.common_overrides
 aero_steer_gain: 0.0
 aero_tilt_max_deg: 10.0

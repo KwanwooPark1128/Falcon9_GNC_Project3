@@ -16,8 +16,14 @@ from project3.verification import audit, replay
 class ContractsTest(unittest.TestCase):
     def problem(self):
         return LandingProblem(
-            Estimate(0, (0, 0, 1), (0, 0, -1), 10), 5,
-            (0, 0, 0), (0, 0, 0), (0, 0, -9.8), 0, 200, ("test_fixture",),
+            Estimate(0, (0, 0, 1), (0, 0, -1), 10),
+            5,
+            (0, 0, 0),
+            (0, 0, 0),
+            (0, 0, -9.8),
+            0,
+            200,
+            ("test_fixture",),
         )
 
     def test_input_is_copied_and_frozen(self):
@@ -54,7 +60,7 @@ class ContractsTest(unittest.TestCase):
         self.assertEqual(enu_to_ned(ned_to_enu((1, 2, 3))), (1, 2, 3))
 
         def cross(a, b):
-            return (a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0])
+            return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
 
         a, b = (1, 2, 3), (4, -2, 1)
         self.assertEqual(ned_to_enu(cross(a, b)), cross(ned_to_enu(a), ned_to_enu(b)))
@@ -72,7 +78,8 @@ class ContractsTest(unittest.TestCase):
         force, memory = adapter(navigation, 2, {"tag": 1})
         self.assertEqual(force, (200, 100, -300))
         self.assertEqual(seen[0].position_enu_m, (2, 1, 3))
-        self.assertEqual(memory, {"tag": 1})
+        self.assertEqual(memory["tag"], 1)
+        self.assertEqual(len(memory["guidance_records"]), 1)
         with self.assertRaises(ValueError):
             adapter(navigation, 3, {})
 
@@ -80,8 +87,9 @@ class ContractsTest(unittest.TestCase):
         self.assertEqual(GuidanceCommand((1e9, 0, 0)).thrust_enu_n, (1e9, 0, 0))
 
     def test_json_digest_ignores_platform_line_endings(self):
-        self.assertEqual(data_digest(json.loads('{\n"a": 1\n}')),
-                         data_digest(json.loads('{\r\n"a": 1\r\n}')))
+        self.assertEqual(
+            data_digest(json.loads('{\n"a": 1\n}')), data_digest(json.loads('{\r\n"a": 1\r\n}'))
+        )
 
 
 class CommonCaseTest(unittest.TestCase):
@@ -90,8 +98,10 @@ class CommonCaseTest(unittest.TestCase):
         self.assertTrue(all(result["source_snapshot_matches"].values()))
         self.assertTrue(result["source_geometry_matches"])
         config = load_config()
-        self.assertEqual(config["time"]["duration_s"],
-                         config["time"]["source_end_epoch_s"] - config["time"]["source_start_epoch_s"])
+        self.assertEqual(
+            config["time"]["duration_s"],
+            config["time"]["source_end_epoch_s"] - config["time"]["source_start_epoch_s"],
+        )
         self.assertFalse(result["duration_is_published_fuel_optimum"])
 
     def test_powered_case_rejects_zero_floor(self):
@@ -114,10 +124,14 @@ class CommonCaseTest(unittest.TestCase):
         values = common_overrides(config)
         engine = "plant.vehicle.engines."
         vacuum = values[engine + "thrust_vac"]
-        pressure_loss = config["model"]["sea_level_pressure_pa"] * config["model"]["nozzle_exit_area_m2"]
+        pressure_loss = (
+            config["model"]["sea_level_pressure_pa"] * config["model"]["nozzle_exit_area_m2"]
+        )
         self.assertAlmostEqual(vacuum - pressure_loss, config["model"]["sea_level_thrust_max_n"])
-        self.assertAlmostEqual(vacuum * values[engine + "throttle_min"] - pressure_loss,
-                               config["model"]["sea_level_thrust_min_n"])
+        self.assertAlmostEqual(
+            vacuum * values[engine + "throttle_min"] - pressure_loss,
+            config["model"]["sea_level_thrust_min_n"],
+        )
         self.assertEqual(values["scenario.ic.r_ned"], [0, 1163, -4739])
 
     def test_both_native_factories_receive_the_same_problem(self):
@@ -152,25 +166,42 @@ class DynamicsTest(unittest.TestCase):
         self.assertLess(atmosphere(4739, self.model())[0], pressure)
 
     def test_ballistic_limit_matches_analytic_motion(self):
-        model = replace(self.model(), drag_coefficient=0, nozzle_exit_area_m2=0,
-                        geopotential_radius_m=1e30)
+        model = replace(
+            self.model(),
+            drag_coefficient=0,
+            nozzle_exit_area_m2=0,
+            gravity_radius_m=1e30,
+            gravity_mu_m3ps2=self.model().standard_gravity_mps2 * 1e60,
+        )
         state = self.propagate((0, 0, 1000, 3, 4, 5, 100), (0, 0, 0), model)
-        expected = (6, 8, 1000 + 10 - 0.5 * model.standard_gravity_mps2 * 4,
-                    3, 4, 5 - 2 * model.standard_gravity_mps2, 100)
-        for actual, value in zip(state, expected):
+        expected = (
+            6,
+            8,
+            1000 + 10 - 0.5 * model.standard_gravity_mps2 * 4,
+            3,
+            4,
+            5 - 2 * model.standard_gravity_mps2,
+            100,
+        )
+        for actual, value in zip(state, expected, strict=True):
             self.assertAlmostEqual(actual, value, places=9)
 
     def test_mass_flow_and_impulse_match_rocket_equation(self):
-        model = replace(self.model(), drag_coefficient=0, nozzle_exit_area_m2=0,
-                        geopotential_radius_m=1e30)
+        model = replace(
+            self.model(),
+            drag_coefficient=0,
+            nozzle_exit_area_m2=0,
+            gravity_radius_m=1e30,
+            gravity_mu_m3ps2=self.model().standard_gravity_mps2 * 1e60,
+        )
         force, initial_mass, duration = 1000, 100, 2
-        state = self.propagate((0, 0, 1000, 0, 0, 0, initial_mass),
-                               (force, 0, 0), model, duration)
+        state = self.propagate((0, 0, 1000, 0, 0, 0, initial_mass), (force, 0, 0), model, duration)
         exhaust_speed = model.vacuum_specific_impulse_s * model.standard_gravity_mps2
         expected_mass = initial_mass - force * duration / exhaust_speed
         self.assertAlmostEqual(state[6], expected_mass, places=9)
-        self.assertAlmostEqual(state[3], exhaust_speed * math.log(initial_mass / expected_mass),
-                               places=9)
+        self.assertAlmostEqual(
+            state[3], exhaust_speed * math.log(initial_mass / expected_mass), places=9
+        )
 
     def test_same_throttle_has_same_mass_flow_at_different_pressures(self):
         model = self.model()
@@ -178,13 +209,11 @@ class DynamicsTest(unittest.TestCase):
         rates = []
         for altitude in (0, 4739):
             minimum, _ = physical_thrust_bounds(altitude, model)
-            rates.append(derivative((0, 0, altitude, 0, 0, 0, 36079),
-                                    (0, 0, minimum), model)[6])
+            rates.append(derivative((0, 0, altitude, 0, 0, 0, 36079), (0, 0, minimum), model)[6])
         self.assertAlmostEqual(*rates, places=10)
 
     def test_ground_miss_is_not_clamped(self):
-        state = self.propagate((0, 0, 1, 0, 0, -10, 36079),
-                               (0, 0, 0), self.model())
+        state = self.propagate((0, 0, 1, 0, 0, -10, 36079), (0, 0, 0), self.model())
         self.assertLess(state[2], 0)
         self.assertLess(state[5], -10)
 

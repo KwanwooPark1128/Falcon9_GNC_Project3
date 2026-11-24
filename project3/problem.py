@@ -1,7 +1,7 @@
 """Load the shared flight-informed comparison case and its source metadata."""
 
-import json
 import hashlib
+import json
 from pathlib import Path
 
 from .contracts import Estimate, LandingProblem
@@ -45,7 +45,9 @@ def make_problem(config: dict, initial_state: tuple[float, ...] | None = None) -
         initial_state = tuple(
             initial["position_enu_m"] + initial["velocity_enu_mps"] + [initial["mass_kg"]]
         )
-    maximum_altitude = initial_state[2]
+    maximum_altitude = config["comparison"]["altitude_corridor_m"][1]
+    if initial_state[2] > maximum_altitude + 1e-9:
+        raise ValueError("Initial height exceeds the declared experiment corridor")
     thrust_min, _ = physical_thrust_bounds(maximum_altitude, model)
     _, thrust_max = physical_thrust_bounds(0.0, model)
     if model.sea_level_thrust_min_n <= 0 or thrust_min >= thrust_max:
@@ -55,10 +57,12 @@ def make_problem(config: dict, initial_state: tuple[float, ...] | None = None) -
         config["time"]["duration_s"],
         config["target"]["position_enu_m"],
         config["target"]["velocity_enu_mps"],
-        (0.0, 0.0, -model.standard_gravity_mps2),
+        (0.0, 0.0, -model.gravity_mu_m3ps2 / model.gravity_radius_m**2),
         thrust_min,
         thrust_max,
         tuple(config["source_ids"]),
         model=model,
+        control_period_s=config["comparison"]["control_period_s"],
+        pointing_rate_limit_deg_s=config["comparison"]["pointing_rate_limit_deg_s"],
         maximum_thrust_tilt_deg=config["comparison"]["maximum_thrust_tilt_deg"],
     )

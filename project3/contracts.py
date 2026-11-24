@@ -6,9 +6,10 @@ All times are seconds since the common episode epoch, including terminal_time_s.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from math import isfinite, sqrt
-from typing import Mapping, Protocol
+from typing import Protocol
 
 from .model import ModelParameters
 
@@ -63,9 +64,14 @@ class LandingProblem:
     source_ids: tuple[str, ...]
     model: ModelParameters | None = None
     maximum_thrust_tilt_deg: float = 90.0
+    control_period_s: float = 0.02
+    pointing_rate_limit_deg_s: float = 2.0
 
     def __post_init__(self) -> None:
-        if not isfinite(self.terminal_time_s) or self.terminal_time_s <= self.initial_estimate.time_s:
+        if (
+            not isfinite(self.terminal_time_s)
+            or self.terminal_time_s <= self.initial_estimate.time_s
+        ):
             raise ValueError("Terminal epoch must follow the initial epoch")
         if not all(isfinite(x) for x in (self.thrust_min_n, self.thrust_max_n)):
             raise ValueError("Thrust bounds must be finite")
@@ -73,10 +79,33 @@ class LandingProblem:
             raise ValueError("Invalid thrust bounds")
         if not self.source_ids:
             raise ValueError("A problem must have traceable sources")
-        if not isfinite(self.maximum_thrust_tilt_deg) or not 0 <= self.maximum_thrust_tilt_deg <= 90:
+        if (
+            not isfinite(self.maximum_thrust_tilt_deg)
+            or not 0 <= self.maximum_thrust_tilt_deg <= 90
+        ):
             raise ValueError("Maximum thrust tilt must be between 0 and 90 degrees")
         for name in ("target_position_enu_m", "target_velocity_enu_mps", "gravity_enu_mps2"):
             object.__setattr__(self, name, vector3(getattr(self, name)))
+
+    @property
+    def command_thrust_min_n(self) -> float:
+        """One control-hold pressure margin, derived for monotonic matched descent."""
+        if self.model is None:
+            return self.thrust_min_n
+        from math import ceil
+
+        model = self.model
+        sea_density = model.sea_level_pressure_pa / (
+            model.gas_constant_jpkgk * model.sea_level_temperature_k
+        )
+        margin = (
+            sea_density
+            * model.standard_gravity_mps2
+            * abs(self.initial_estimate.velocity_enu_mps[2])
+            * self.control_period_s
+            * model.nozzle_exit_area_m2
+        )
+        return self.thrust_min_n + ceil(margin)
 
     def time_to_go_s(self, estimate: Estimate) -> float:
         """Signed remaining time: an overrun must remain visible to the caller."""

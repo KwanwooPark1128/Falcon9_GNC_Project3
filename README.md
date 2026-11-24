@@ -1,38 +1,45 @@
 # Team B · Project 3
 
-Compare **ZEM/ZEV and optimization-based terminal landing guidance** using public CRS-11 data, Falcon 9 specifications, and one Team 4 simulator/navigation foundation.
+Develop **ZEM/ZEV and optimization-based terminal landing guidance** using one sourced problem and the same Team 4 simulator/navigation pipeline.
 
-| Read first | Content |
+| Read first | Purpose |
 |---|---|
-| [Problem](docs/project3/PROBLEM.md) | Boundary conditions, the 33 s time basis, and common constraints |
-| [Sources](docs/project3/SOURCES.md) | Public evidence, derived inputs, and adopted modelling assumptions |
-| [Workflow and roles](docs/project3/DEVELOPMENT.md) | Responsibilities, handoffs, and deliverables |
-| [Interface](docs/project3/INTERFACES.md) | Guidance inputs/outputs, frames, units, and timing |
-| [Code guide](docs/project3/CODE.md) | File map, integration points, and commands |
+| [Problem](docs/project3/PROBLEM.md) | Fixed initial state, 33 s terminal epoch, physics and constraints |
+| [Sources](docs/project3/SOURCES.md) | Public evidence, calculated values, and declared modelling choices |
+| [Development and roles](docs/project3/DEVELOPMENT.md) | Owners, workflow and deliverables |
+| [Guidance interface](docs/project3/INTERFACES.md) | ENU net force, timing, logging and terminal handling |
+| [Code and development commands](docs/project3/CODE.md) | Native runner, solver conversion and candidate validation |
 
-## Responsibilities
+- **Jaehyun:** ZEM/ZEV implementation.
+- **Kwanwoo:** shared setup, optimization implementation, and final review of both guidance laws.
+- **Anand and Philipp:** navigation, integration, scenario design and repeated tests, jointly.
 
-- **Kwanwoo:** initial shared setup, optimization-based guidance, and final review of both guidance implementations.
-- **Jaehyun:** ZEM/ZEV guidance implementation.
-- **Anand and Philipp:** navigation, integration, scenario design, and repeated simulation tests, jointly.
+## Start development
 
-**Stages 1–2 supplied by Kwanwoo:** shared configuration, typed contracts, Team 4 adapters, and a saved offline feasibility check.
-**Next:** implement both guidance laws while developing navigation/integration and the repeated-test workflow. The guidance entry points intentionally raise `NotImplementedError`.
-
-33 s comes from the dataset's landing-event annotations. It is a **project-fixed comparison time**, not a published fuel-optimal burn time. Mass and other unpublished flight quantities are declared modelling assumptions.
-
-![Saved offline check](artifacts/project3/reference_check.png)
-
-The figure verifies the **3-DOF research model**, not a complete native GNC landing or an exact flight reconstruction.
-The saved [summary](artifacts/project3/reference_summary.json) and [CSV](artifacts/project3/reference_rollout.csv) can be reviewed without running examples.
-
-Optional replay from the repository root; Python 3.10+, no extra packages:
+Python 3.10+ and a C++20 compiler are required for the native pipeline.
 
 ```console
+python -m pip install -e ".[dev]"
 python -m project3 audit
 python -m project3 verify
-python -m unittest discover -s project3/tests -v
+python -m project3.native --method reference --navigation identity --output results/project3_reference
+python -m project3.native --method optimization --check-config
 ```
 
+The reference command runs the **actual C++ plant, common attitude control and allocation** with a diagnostic reference follower. Identity navigation is an explicit deterministic integration check. Select `--navigation synthetic_eskf` for Team 4's IMU/GNSS/radar and ESKF pipeline.
+
+Implement [optimization.py](project3/optimization.py) or [zem_zev.py](project3/zem_zev.py), then change only `--method`. These two algorithm entry points remain intentionally unimplemented.
+
+## Shared baseline
+
+Initial ENU position is (1163, 0, 4739) m, velocity (−137.078, 0, −288.846) m/s, mass 36,079 kg, and terminal epoch **33 s**. The interval comes from CRS-11 event annotations; it is a project-fixed comparison time, **not a published fuel-optimal time**. Reconstructed geometry and adopted vehicle parameters do not constitute exact flight telemetry.
+
+Guidance runs every 0.1 s with zero-order-held force. Control runs every 0.02 s, navigation every 0.01 s and native integration every 0.001 s. The matched baseline uses constant-Cᴅ drag, common inverse-square gravity, pressure-corrected thrust, a 200 kg protected RCS reserve and ideal actuators. Native attitude dynamics remain active.
+
+![Offline held-force feasibility check](artifacts/project3/reference_check.png)
+
+The [offline summary](artifacts/project3/reference_summary.json) verifies the held-force problem. The [native reference snapshot](artifacts/project3/native_reference_summary.json) records fixed-time targeting separately from native contact classification. Passing terminal targeting does not itself mean physical touchdown occurred.
+
+The reference follower and its interior test trajectory are integration fixtures, not either submitted guidance law. No completed optimization/ZEM-ZEV comparison is claimed.
+
 Team 4 foundation: [tiel2/RLV-Sim-2026](https://github.com/tiel2/RLV-Sim-2026), commit `30fa6c4696d9e8093e4029ada0976e01e1ce546e`.
-Its C++ plant and Python GNC are retained. Project 3 settings are in [one configuration](project3/config/benchmark.json); original Team 4 defaults are separate.

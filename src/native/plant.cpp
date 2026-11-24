@@ -909,6 +909,13 @@ class NativePlant {
         const Vec3 lift_raw = speed > 1e-6 ? sub(geometry_.fwd, mul(cosa, vhat)) : Vec3{0,0,0};
         const Vec3 lift_dir = safe_unit(lift_raw);
         out.mach = speed / sound; out.qdyn = 0.5 * rho * speed * speed;
+        if (aero_model_ == "point_mass") {
+            // Project 3 matched translational model: isotropic drag at the CG.
+            // Rotational dynamics and attitude/actuator tracking remain active.
+            out.cd = aero_.cda; out.cl = 0.0; out.xcp = xcg;
+            out.force = mul(-out.qdyn * geometry_.s_ref * out.cd, vhat);
+            return out;
+        }
         if (aero_model_ == "linear") {
             out.cl = aero_.cla * out.alpha; out.cd = aero_.cda + 0.3 * out.cl * out.cl;
             out.xcp = -0.45 * geometry_.length;

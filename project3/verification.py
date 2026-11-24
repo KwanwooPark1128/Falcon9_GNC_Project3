@@ -6,7 +6,7 @@ import json
 import math
 from pathlib import Path
 
-from .model import derivative, physical_thrust_bounds
+from .model import physical_thrust_bounds, rk4_step
 from .problem import BenchmarkNotReadyError, data_digest, load_config, make_problem
 from .source_case import extract_case
 
@@ -19,21 +19,24 @@ def audit() -> dict:
     problem = make_problem(config)
     source = config["sources"]["CRS11_DATA"]
     matches = {
-        name: hashlib.sha256((ROOT / "data/reference/crs11" / name).read_bytes()).hexdigest() == digest
+        name: hashlib.sha256((ROOT / "data/reference/crs11" / name).read_bytes()).hexdigest()
+        == digest
         for name, digest in source["files"].items()
     }
     extracted = extract_case()
     geometry_matches = (
-        math.dist(extracted["initial_position_enu_m"], problem.initial_estimate.position_enu_m) < 1e-8
+        math.dist(extracted["initial_position_enu_m"], problem.initial_estimate.position_enu_m)
+        < 1e-8
         and math.dist(
             extracted["initial_velocity_enu_mps"], problem.initial_estimate.velocity_enu_mps
-        ) < 1e-8
+        )
+        < 1e-8
         and extracted["event_interval_s"] == problem.terminal_time_s
     )
     return {
         "source_geometry_matches": geometry_matches,
         "benchmark_id": config["id"],
-        "definition_complete": True,
+        "definition_complete": geometry_matches and all(matches.values()),
         "source_snapshot_matches": matches,
         "fixed_duration_s": problem.terminal_time_s,
         "duration_is_published_fuel_optimum": False,
@@ -43,36 +46,53 @@ def audit() -> dict:
         "common_force_bounds_n": [problem.thrust_min_n, problem.thrust_max_n],
         "reference_model": "3-DOF point mass, drag, variable mass, pressure-corrected engine",
         "guidance_implementations": "ZEM/ZEV and optimization are development entry points",
-        "native_integration": "Adapter supplied; full Team 4 closed-loop integration is a next-stage task",
+        "minimum_total_mass_kg": problem.model.minimum_mass_kg,
+        "minimum_command_force_n": problem.command_thrust_min_n,
+        "command_hold": config["comparison"]["command_hold"],
+        "native_integration": (
+            "project3.native runs the common C++ plant/control/navigation pipeline"
+        ),
     }
 
 
 def force_at(profile: dict, time_s: float) -> tuple[float, float, float]:
-    """First-order hold, including both endpoints of the powered interval."""
-    times = profile["times_s"]
-    forces = profile["forces_enu_n"]
-    index = max(0, min(len(times) - 2, bisect.bisect_right(times, time_s) - 1))
-    fraction = (time_s - times[index]) / (times[index + 1] - times[index])
-    fraction = max(0.0, min(1.0, fraction))
-    return tuple(a + fraction * (b - a) for a, b in zip(forces[index], forces[index + 1]))
+    """Left-held force on [t[k], t[k+1]); endpoint reports the final held force."""
+    if profile.get("interpolation") != "zero_order_hold":
+        raise ValueError("Only the common zero-order hold is executable")
+    index = max(
+        0,
+        min(
+            len(profile["forces_enu_n"]) - 1,
+            bisect.bisect_right(profile["times_s"], time_s + 1e-10) - 1,
+        ),
+    )
+    return tuple(profile["forces_enu_n"][index])
 
 
 def integrate_profile(config: dict, profile: dict, step_s: float) -> list[tuple]:
     problem = make_problem(config)
     duration = problem.terminal_time_s
     times, forces = profile["times_s"], profile["forces_enu_n"]
-    if (len(times) < 2 or len(times) != len(forces)
-            or times[0] != 0 or times[-1] != duration
-            or not all(math.isfinite(t) for t in times)
-            or not all(a < b for a, b in zip(times, times[1:]))
-            or not all(len(force) == 3 and all(math.isfinite(x) for x in force)
-                       for force in forces)):
+    if (
+        len(times) < 2
+        or len(times) != len(forces) + 1
+        or times[0] != 0
+        or times[-1] != duration
+        or not all(math.isfinite(t) for t in times)
+        or not all(a < b for a, b in zip(times[:-1], times[1:], strict=True))
+        or not all(len(force) == 3 and all(math.isfinite(x) for x in force) for force in forces)
+    ):
         raise ValueError("Force profile must span the common epoch with finite ordered nodes")
     if step_s <= 0 or not math.isfinite(step_s):
         raise ValueError("Integration step must be positive and finite")
     count = round(duration / step_s)
     if count < 1 or abs(count * step_s - duration) > 1e-9:
         raise ValueError("Integration step must divide the fixed duration")
+    if any(
+        abs((b - a) / step_s - round((b - a) / step_s)) > 1e-7
+        for a, b in zip(times[:-1], times[1:], strict=True)
+    ):
+        raise ValueError("Integration steps must align with every held-command boundary")
     estimate = problem.initial_estimate
     state = (*estimate.position_enu_m, *estimate.velocity_enu_mps, estimate.mass_kg)
     rows = []
@@ -82,55 +102,54 @@ def integrate_profile(config: dict, profile: dict, step_s: float) -> list[tuple]
         if index == count:
             break
 
-        def rate(values, offset):
-            return derivative(values, force_at(profile, time_s + offset), problem.model)
+        state = rk4_step(state, force_at(profile, time_s), step_s, problem.model)
 
-        def shift(values, fraction):
-            return tuple(x + fraction * step_s * dx for x, dx in zip(state, values))
-
-        k1 = rate(state, 0)
-        k2 = rate(shift(k1, 0.5), step_s / 2)
-        k3 = rate(shift(k2, 0.5), step_s / 2)
-        k4 = rate(shift(k3, 1), step_s)
-        state = tuple(
-            x + step_s * (a + 2 * b + 2 * c + d) / 6
-            for x, a, b, c, d in zip(state, k1, k2, k3, k4)
-        )
     return rows
 
 
-def profile_metrics(config: dict, rows: list[tuple]) -> dict:
+def profile_metrics(config: dict, rows: list[tuple], reference: bool = True) -> dict:
     problem = make_problem(config)
     limits = config["reference_numerics"]
+    position_tolerance = (
+        limits["terminal_position_tolerance_m"]
+        if reference
+        else config["evaluation"]["terminal_position_norm_m"]
+    )
+    velocity_tolerance = (
+        limits["terminal_velocity_tolerance_mps"]
+        if reference
+        else config["evaluation"]["terminal_speed_mps"]
+    )
     last = rows[-1]
     position_error = math.dist(last[1:4], problem.target_position_enu_m)
     velocity_error = math.dist(last[4:7], problem.target_velocity_enu_mps)
     magnitudes = [math.sqrt(sum(x * x for x in row[8:11])) for row in rows]
     tilts = [
         math.degrees(math.acos(max(-1.0, min(1.0, row[10] / magnitude))))
-        if magnitude > 0 else 180.0
-        for row, magnitude in zip(rows, magnitudes)
+        if magnitude > 0
+        else 180.0
+        for row, magnitude in zip(rows, magnitudes, strict=True)
     ]
     common_violation = max(
-        max(problem.thrust_min_n - value, value - problem.thrust_max_n, 0.0)
-        for value in magnitudes
+        max(problem.thrust_min_n - value, value - problem.thrust_max_n, 0.0) for value in magnitudes
     )
     physical_violation = max(
         max(low - value, value - high, 0.0)
-        for row, value in zip(rows, magnitudes)
+        for row, value in zip(rows, magnitudes, strict=True)
         for low, high in [physical_thrust_bounds(row[3], problem.model)]
     )
     ground_tolerance = limits["ground_tolerance_m"]
     checks = {
-        "terminal_position": position_error <= limits["terminal_position_tolerance_m"],
-        "terminal_velocity": velocity_error <= limits["terminal_velocity_tolerance_mps"],
+        "terminal_position": position_error <= position_tolerance,
+        "terminal_velocity": velocity_error <= velocity_tolerance,
         "common_thrust_bounds": common_violation <= limits["constraint_tolerance_n"],
         "physical_thrust_bounds": physical_violation <= limits["constraint_tolerance_n"],
         "thrust_tilt": max(tilts) <= problem.maximum_thrust_tilt_deg + 1e-6,
         "above_ground": min(row[3] for row in rows) >= -ground_tolerance,
         "below_start_altitude": max(row[3] for row in rows) <= rows[0][3] + ground_tolerance,
-        "monotonic_descent": max(row[6] for row in rows) <= limits["terminal_velocity_tolerance_mps"],
-        "dry_mass": min(row[7] for row in rows) >= problem.model.dry_mass_kg,
+        "monotonic_descent": max(row[6] for row in rows)
+        <= limits["terminal_velocity_tolerance_mps"],
+        "dry_mass": min(row[7] for row in rows) >= problem.model.minimum_mass_kg,
     }
     return {
         "passed": all(checks.values()),
@@ -145,7 +164,10 @@ def profile_metrics(config: dict, rows: list[tuple]) -> dict:
         "maximum_thrust_tilt_deg": max(tilts),
         "common_bound_violation_n": common_violation,
         "physical_bound_violation_n": physical_violation,
-        "interpretation": "Offline 3-DOF feasibility check; not a flight reconstruction or completed guidance comparison",
+        "interpretation": (
+            "Offline 3-DOF feasibility check; "
+            "not a flight reconstruction or completed guidance comparison"
+        ),
     }
 
 

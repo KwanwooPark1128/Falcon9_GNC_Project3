@@ -24,17 +24,29 @@ def extract_case() -> dict:
         "raw_nearest_start": {key: raw[key][nearest] for key in ("time", "altitude", "velocity")},
         "initial_position_enu_m": [
             1000 * (analysed["downrange_distance"][first] - analysed["downrange_distance"][last]),
-            0.0, 1000 * analysed["altitude"][first],
+            0.0,
+            1000 * analysed["altitude"][first],
         ],
         "initial_velocity_enu_mps": [
-            analysed["velocity_x"][first], 0.0, analysed["velocity_y"][first],
+            analysed["velocity_x"][first],
+            0.0,
+            analysed["velocity_y"][first],
         ],
         "analysed_end_velocity_enu_mps": [
-            analysed["velocity_x"][last], 0.0, analysed["velocity_y"][last],
+            analysed["velocity_x"][last],
+            0.0,
+            analysed["velocity_y"][last],
         ],
-        "position_and_velocity_basis": "Provider-computed channels; planar ground track mapped to model East",
-        "time_basis": "Source event annotations; neither precise engine telemetry nor a published fuel optimum",
-        "target_basis": "Zero terminal position and velocity are the project target, not the noisy end sample",
+        "position_and_velocity_basis": (
+            "Provider-computed channels; planar ground track mapped to model East"
+        ),
+        "time_basis": (
+            "Source event annotations; "
+            "neither precise engine telemetry nor a published fuel optimum"
+        ),
+        "target_basis": (
+            "Zero terminal position and velocity are the project target, not the noisy end sample"
+        ),
     }
 
 

@@ -352,6 +352,7 @@ def _attach_gnc_aux(result, gnc_mem):
     result.aux["solver"] = _solver_stats(solve_logs)
     result.aux["guidance_degradation"] = _guidance_degradation(gnc_mem, solve_logs)
     result.aux["control"] = _control_stats(_collect_mem_lists(gnc_mem, "control_timing"))
+    result.aux["guidance_records"] = _collect_mem_lists(gnc_mem, "guidance_records")
     result.aux["plan_ignition"] = _find_mem_key(gnc_mem, "plan_ignition")
     result.aux["t_ignition"] = _find_mem_key(gnc_mem, "t_ignition")
 

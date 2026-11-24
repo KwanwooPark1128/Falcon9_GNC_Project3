@@ -70,7 +70,9 @@ def allocate(command, x_hat, nominal: dict) -> ActuatorCommand:
     # command; a vacuum-only inverse (throttle = F/T_vac) would drop the affine offset and
     # under-deliver by p_amb*A_e (~10-15% thrust deficit low in the atmosphere).
     h = -x_hat.r_ned[2]
-    p_amb = nominal["p_sea"] * np.exp(-np.maximum(h, 0.0) / nominal["scale_height"])
+    pressure_fn = nominal.get("pressure_at_altitude")
+    p_amb = (pressure_fn(float(h)) if pressure_fn is not None else
+             nominal["p_sea"] * np.exp(-np.maximum(h, 0.0) / nominal["scale_height"]))
     bp_each = p_amb * nominal["nozzle_exit_area"]  # per-engine fixed back-pressure debit [N]
     throttle_each = np.where(powered, np.clip((per_engine + bp_each) / t_each, 0.0, 1.0), 0.0)
     # Avoid the engine dead band: a positive sub-floor demand snaps to minimum throttle.

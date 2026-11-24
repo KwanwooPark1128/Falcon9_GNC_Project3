@@ -26,5 +26,8 @@
   ],
   "reference_model": "3-DOF point mass, drag, variable mass, pressure-corrected engine",
   "guidance_implementations": "ZEM/ZEV and optimization are development entry points",
-  "native_integration": "Adapter supplied; full Team 4 closed-loop integration is a next-stage task"
+  "minimum_total_mass_kg": 25800.0,
+  "minimum_command_force_n": 511950.0357159573,
+  "command_hold": "zero_order",
+  "native_integration": "project3.native runs the common C++ plant/control/navigation pipeline"
 }

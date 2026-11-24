@@ -1,40 +1,38 @@
 # Guidance interface
 
-Both developers implement the same methods in [contracts.py](../../project3/contracts.py):
+Both developers implement [Guidance](../../project3/contracts.py):
 
 ```python
-guidance.initialize(problem)       # once per episode
+guidance.initialize(problem)
 command = guidance.update(estimate)
 ```
 
-| Object | Meaning |
+| Quantity | Convention |
 |---|---|
-| Estimate | time_s, position_enu_m, velocity_enu_mps, mass_kg; navigation output plus declared auxiliary mass estimate |
-| LandingProblem | Initial nominal state, target state, absolute terminal epoch, force limits, model parameters, tilt constraint and source IDs |
-| GuidanceCommand | thrust_enu_n in N; status and diagnostics |
-| Time | Episode start t = 0 corresponds to source annotation 429 s; terminal epoch t = 33 s |
-| Time to go | τ = 33 − t; signed, never reset at each update |
-| Coordinates | Right-handed ENU; pad at origin; Up positive; ground track embedded along model East |
-| Units | m, s, kg, N, m/s, m/s²; angles in rad unless field name explicitly says deg |
-| Hold | Guidance update each 0.1 s; online actuator command held until the next update |
-| Mass | Synthetic ESKF uses an ideal auxiliary mass channel; mass is not an ESKF state |
+| Estimate | Navigation epoch, ENU position/velocity and an explicitly ideal auxiliary mass channel |
+| LandingProblem | Nominal initial state, target, absolute terminal epoch, common engine/model constraints and shared pointing/control parameters |
+| Command | Effective engine force in ENU, N; status and scalar/string diagnostics |
+| Reference axes | Right-handed ENU; target origin; Up positive. Ground track is mapped to model East, not a measured heading. |
+| Episode clock | t = 0 maps to source annotation T+429 s; terminal epoch is always t = 33 s |
+| Time to go | τ = 33 − t, never reset by replanning |
+| Guidance / control / navigation / plant | 0.1 / 0.02 / 0.01 / 0.001 s |
+| Force hold | Zero-order hold between guidance ticks |
+| Terminal handling | No solve at or after t = 33; terminal command explicitly disables native engines |
 
-F is engine force, excluding gravity and drag. If a law calculates thrust acceleration aₜ, output F = m̂aₜ.
-If it calculates total desired motion acceleration, subtract model gravity/drag as appropriate before converting to force.
-Do not compensate for gravity twice.
+Force excludes gravity and drag. Convert a thrust acceleration command using F = m̂aₜ. Do not compensate for gravity twice. [engine.py](../../project3/engine.py) converts net/vacuum force and prepares legacy LCvx arguments without a second pressure debit.
 
-[team4_adapter.py](../../project3/team4_adapter.py) converts Team 4 navigation NED to ENU and returns force in NED:
-(N,E,D) → (E,N,−D). Swapping the horizontal axes preserves handedness.
-The native attitude convention remains scalar-first body-to-NED quaternion; vector conversion is not quaternion conversion.
+The physical comparison envelope is 511.903–845.162 kN. Use `problem.command_thrust_min_n` for the slightly higher requested-force floor: it reserves one control interval of hydrostatic pressure growth during matched monotonic descent. The margin is derived from sea-level density, g₀, initial descent speed, control period and nozzle area, rounded upward to whole N. It is about 47 N, not a new engine specification.
 
-Pass `x_hat` from navigation, never the plant truth record. Navigation and simulator timestamps must agree.
-At τ ≤ 0, stop and report terminal status; do not extend the fixed epoch or divide by zero.
-Both laws use 511.903–845.162 kN and the 30° thrust cone; log requested and applied commands separately when limits act.
+[team4_adapter.py](../../project3/team4_adapter.py) maps NED ↔ ENU as (N,E,D) ↔ (E,N,−D), caches duplicate/fast calls, and solves only on the 0.1 s guidance clock. Pass navigation output, never PlantState.
 
-## Required log
+Both native methods use continuous minimum-rotation attitude references and the same configured 2 deg/s reference slew limit. This is a controller design setting; it is distinct from the 30° thrust cone and native TVC hardware deflection/rate limits. Native quaternions remain scalar-first body-to-NED.
 
-At every update: t, r̂, v̂, m̂, τ, requested/applied force, constraint/saturation status and computation time.
-Also log ZEM/ZEV for the analytical law and solver status/residuals for optimization.
-Truth position/velocity/mass belong to a separate evaluator channel.
+## Logging and evaluation
 
-Save configuration hash, method version, source IDs, seed and failure status. The offline reference uses **linear force interpolation** for its numerical feasibility proof; that does not silently change the online zero-order hold.
+Each real guidance update records t, r̂, v̂, m̂, requested force, status, diagnostics and elapsed computation time. Native output separately records actual force and trajectory, navigation/sensors, resolved configuration and seed. Duplicate/fast control calls do not create fictitious solves.
+
+Return a visible non-ok status when optimization fails and a declared fallback is used. The common evaluator retains failure status even if fallback happens to reach the target. It reports deadline misses against the 0.1 s guidance period.
+
+Common scores use truth at the fixed terminal epoch, 2 m position norm and 2 m/s speed error, path/engine/mass constraints, and a designed 0.01 s epoch tolerance. Early contact does not pass just because the native landing class is soft. Native contact class and legacy success remain separate outputs.
+
+The mass floor is structural dry mass plus protected RCS gas: 25,600 + 200 = 25,800 kg in the matched baseline. RCS allocation is disabled there. A future RCS-consuming experiment must model the remaining gas explicitly.

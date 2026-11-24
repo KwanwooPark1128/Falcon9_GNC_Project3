@@ -1,10 +1,11 @@
 """Translate shared parameters to Team 4 Hydra leaves without native imports.
 
-This mapping prepares integration; it does not prove that 6-DOF tracking works.
-Team 4's aerodynamic tables, inertia, sensors and actuators remain its models.
+The matched baseline explicitly selects point-mass aero and ideal actuators.
+Team 4 attitude dynamics, control, mass properties and navigation remain active.
 """
 
 from .frames import enu_to_ned
+from .problem import DEFAULT_CONFIG
 
 
 def common_overrides(config: dict) -> dict:
@@ -22,6 +23,25 @@ def common_overrides(config: dict) -> dict:
     roll, pitch, yaw = initial["native_attitude_rpy_deg"]
     return {
         "scenario.start_phase": "powered",
+        "gnc.guidance.project3_config": str(DEFAULT_CONFIG.resolve()),
+        "plant.actuator.model": comparison["native_actuator_model"],
+        "plant.aero.model": comparison["native_aero_model"],
+        "plant.aero.linear.cda": model["drag_coefficient"],
+        "plant.aero.linear.cla": 0.0,
+        "plant.aero.fins.fin_area": 0.0,
+        "plant.thrust.model": "backpressure",
+        "plant.slosh.model": "none",
+        "environment.earth.model": "fixed",
+        "environment.wind.model": "none",
+        "environment.atmosphere.model": "ussa_poly",
+        "environment.atmosphere.delta_T": 0.0,
+        "environment.atmosphere.density_scale": 1.0,
+        "environment.gravity.model": "inverse_square",
+        "environment.gravity.mu": model["gravity_mu_m3ps2"],
+        "environment.gravity.radius": model["gravity_radius_m"],
+        "plant.vehicle.actuator.rcs_fuel0": model["rcs_reserve_kg"],
+        "gnc.allocation.rcs_enabled": False,
+        "gnc.allocation.pressure_matches_atmosphere": True,
         "scenario.ic.r_ned": list(enu_to_ned(initial["position_enu_m"])),
         "scenario.ic.v_ned": list(enu_to_ned(initial["velocity_enu_mps"])),
         "scenario.ic.m": initial["mass_kg"],

@@ -1,0 +1,150 @@
+"""Run both development entry points through one configured Team 4 pipeline.
+
+python -m project3.native --method reference --navigation identity
+python -m project3.native --method optimization --check-config
+"""
+
+import argparse
+import csv
+import json
+from pathlib import Path
+
+from .problem import DEFAULT_CONFIG, data_digest, load_config
+from .team4_config import common_overrides
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def compose_native_config(method="reference", navigation=None, seed=0, config_path=DEFAULT_CONFIG):
+    from hydra import compose, initialize_config_dir
+    from omegaconf import OmegaConf
+
+    config_path = Path(config_path).resolve()
+    common = load_config(config_path)
+    navigation = navigation or common["comparison"]["navigation_model"]
+    if method not in {"reference", "zem_zev", "optimization"}:
+        raise ValueError("Unknown Project 3 guidance method")
+    if navigation not in {"identity", "synthetic_eskf"}:
+        raise ValueError("Select identity diagnosis or synthetic_eskf navigation")
+    with initialize_config_dir(version_base=None, config_dir=str(ROOT / "configs")):
+        cfg = compose(
+            config_name="config",
+            overrides=[
+                f"gnc/guidance=project3_{method}",
+                f"gnc/navigation={navigation}",
+            ],
+        )
+    for path, value in common_overrides(common).items():
+        OmegaConf.update(cfg, path, value, merge=False, force_add=True)
+    cfg.gnc.guidance.project3_config = str(config_path)
+    cfg.seed = int(seed)
+    return cfg
+
+
+def run_native(method="reference", navigation=None, seed=0, config_path=DEFAULT_CONFIG):
+    from core.frames import dcm_from_quat
+    from sim.run import run_configured
+
+    from .evaluation import evaluate_episode
+    from .frames import ned_to_enu
+
+    config = load_config(config_path)
+    cfg = compose_native_config(method, navigation, seed, config_path)
+    bundle, result = run_configured(cfg)
+    rows = []
+    for i, time in enumerate(result.t):
+        actual_ned = dcm_from_quat(result.q_bn[i]) @ result.aux["per_tick"][i]["T_body"]
+        rows.append(
+            (
+                float(time),
+                *ned_to_enu(result.r_ned[i]),
+                *ned_to_enu(result.v_ned[i]),
+                float(result.m[i]),
+                *ned_to_enu(actual_ned),
+            )
+        )
+    records = result.aux["guidance_records"]
+    score = evaluate_episode(
+        config,
+        rows,
+        records,
+        native_contact={
+            "classification": result.landing_class,
+            "legacy_success": bool(result.success),
+            "termination_reason": int(result.termination_reason),
+        },
+    )
+    score.update(
+        method=method,
+        navigation=str(cfg.gnc.navigation.law._target_),
+        seed=int(seed),
+        config_sha256=data_digest(config),
+        native_aero=bundle.meta["aero_model"],
+        native_actuator=bundle.meta["actuator_model"],
+    )
+    return cfg, score, rows, records, result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--method", choices=["reference", "zem_zev", "optimization"], default="reference"
+    )
+    parser.add_argument("--navigation", choices=["identity", "synthetic_eskf"])
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+    parser.add_argument("--output", type=Path, default=ROOT / "results" / "project3")
+    parser.add_argument("--check-config", action="store_true")
+    args = parser.parse_args()
+    from omegaconf import OmegaConf
+
+    if args.check_config:
+        cfg = compose_native_config(args.method, args.navigation, args.seed, args.config)
+        print(OmegaConf.to_yaml(cfg, resolve=True))
+        return
+    cfg, score, rows, records, result = run_native(
+        args.method,
+        args.navigation,
+        args.seed,
+        args.config,
+    )
+    output = args.output.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "resolved_config.yaml").write_text(
+        OmegaConf.to_yaml(cfg, resolve=True), encoding="utf-8"
+    )
+    (output / "summary.json").write_text(
+        json.dumps(score, indent=2, allow_nan=False), encoding="utf-8"
+    )
+    (output / "guidance.json").write_text(
+        json.dumps(records, indent=2, allow_nan=False), encoding="utf-8"
+    )
+    with (output / "trajectory.csv").open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(
+            [
+                "time_s",
+                "east_m",
+                "north_m",
+                "up_m",
+                "ve_mps",
+                "vn_mps",
+                "vu_mps",
+                "mass_kg",
+                "actual_force_e_n",
+                "actual_force_n_n",
+                "actual_force_u_n",
+            ]
+        )
+        writer.writerows(rows)
+    if result.navigation is not None:
+        from sim.telemetry import write_telemetry
+
+        write_telemetry(result, output)
+    print(json.dumps(score, indent=2, allow_nan=False))
+    if not score["passed"]:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

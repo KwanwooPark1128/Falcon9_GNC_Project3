@@ -1,0 +1,9 @@
+# Integration-test reference follower, not either submitted guidance algorithm.
+powered_descent_method: project3_reference
+project3_method: reference
+project3_config: ???
+attitude_tilt_max_deg: ???
+aero_steer_gain: 0.0
+aero_tilt_max_deg: 10.0
+law:
+  _target_: project3.team4_adapter.build

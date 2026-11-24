@@ -1,50 +1,96 @@
-# Code guide
+# Code and development commands
 
-## File map
+## Main files
 
-| Path | Purpose |
+| File | Purpose |
 |---|---|
-| project3/config/benchmark.json | Single source of common parameters and source metadata |
-| project3/source_case.py | Recompute start geometry and event interval from pinned CRS-11 files |
-| project3/contracts.py | Immutable Estimate, LandingProblem, GuidanceCommand and Guidance protocol |
-| project3/problem.py | Load configuration and construct the common conservative force envelope |
-| project3/model.py | Standalone 3-DOF ENU dynamics, atmosphere, engine pressure and mass flow |
-| project3/zem_zev.py | Jaehyun's ZEM/ZEV guidance entry point |
-| project3/optimization.py | Kwanwoo's optimization guidance entry point |
-| project3/frames.py, team4_adapter.py | ENU/NED boundary and Team 4 guidance factory |
-| project3/team4_config.py | Shared JSON → Team 4 parameter mapping |
-| project3/generate_reference.py | Optional offline collocation solver; separate from online guidance |
-| project3/verification.py | Independent RK4 replay and explicit constraint/terminal checks |
-| project3/plot_reference.py | Rebuild the saved check figure |
-| project3/tests/ | Contract, physics-limit and saved-reference tests |
-| src/native/plant.cpp | Original Team 4 C++ dynamics |
-| src/gnc/navigation/synthetic_eskf.py | Original sensor models and aided ESKF |
-| src/gnc/guidance/convex/ | Existing optimization code to inspect before implementing the new law |
-| src/gnc/control/, src/gnc/allocation/ | Shared attitude control and engine/actuator allocation |
-| src/sim/loop.py | Existing multirate closed-loop simulation loop |
+| project3/config/benchmark.json | Shared numerical settings, assumptions and sources |
+| project3/contracts.py, problem.py | Immutable inputs, common constraints and derived control-hold force margin |
+| project3/model.py | Variable-mass 3-DOF physics with standard atmosphere and matched inverse-square gravity |
+| project3/optimization.py | Kwanwoo's online optimization entry point |
+| project3/zem_zev.py | Jaehyun's analytical guidance entry point |
+| project3/engine.py | Net/vacuum conversions, legacy LCvx inputs and explicit force projection |
+| project3/planning.py | Nonlinear held-force candidate rollout and feasibility check |
+| project3/team4_adapter.py | Solve cadence, command cache, diagnostics and continuous native pointing |
+| project3/team4_config.py | Shared parameters applied to the native pipeline |
+| project3/native.py | One method-selecting native runner and output writer |
+| project3/evaluation.py | Fixed-epoch scoring, failures, runtime and separate native contact metadata |
+| project3/generate_reference.py | Offline feasible integration fixture using the actual zero-order hold |
+| project3/reference_guidance.py | Diagnostic follower; not online optimization or ZEM/ZEV |
+| src/native/plant.cpp | Team 4 C++ physics, including explicitly selected point_mass drag |
+| src/core/atmosphere.py | Allocator pressure matching the native standard atmosphere |
+| src/gnc/navigation/synthetic_eskf.py | Team 4 sensor/ESKF implementation |
+| tests/project3/ | Real native parity, full reference and sensor/navigation integration checks |
 
-## Read saved outputs
+## Install and run
 
-- [Figure](../../artifacts/project3/reference_check.png): trajectory, speed, thrust, mass and tilt.
-- [Summary](../../artifacts/project3/reference_summary.json): solver status; independent full/half-step checks and raw residuals.
-- [Rollout CSV](../../artifacts/project3/reference_rollout.csv): t, ENU position/velocity, mass, net ENU force.
-- [Controls](../../artifacts/project3/reference_controls.json): first-order-hold force nodes, collocation states and configuration hash.
-- [Audit](../../artifacts/project3/audit.json): source hashes, geometry consistency and implementation scope.
-
-These outputs are the shared starting point. Run the commands below when verifying your own changes.
-
-## Commands
-
-From the repository root, Python 3.10+:
+From the repository root, with Python 3.10+ and a C++20 compiler:
 
 ```console
-python -m project3.source_case
-python -m project3 audit
-python -m project3 verify
-python -m unittest discover -s project3/tests -v
+python -m pip install -e ".[dev]"
+python -m project3.native --method reference --navigation identity --output results/project3_reference
+python -m project3.native --method optimization --check-config
 ```
 
-Those commands use only the standard library. To regenerate the optional offline witness/figure:
+The check-config command resolves the complete setup without invoking the unfinished law. After implementing update(), use:
+
+```console
+python -m project3.native --method optimization --navigation synthetic_eskf --output results/project3_optimization
+python -m project3.native --method zem_zev --navigation synthetic_eskf --output results/project3_zem_zev
+```
+
+Both laws receive the same problem and pipeline. Outputs include summary.json, guidance.json, trajectory.csv, resolved_config.yaml and, for synthetic navigation, timestamped navigation/sensor telemetry. Non-ok solver/fallback statuses remain visible in the score.
+
+The reference runner is a deterministic integration fixture with identity navigation. Its tracking gains and interior reference reserves are declared in configuration. Synthetic-navigation uncertainty runs may fail targeting or path constraints; those failures are retained.
+
+## Optimization starting point
+
+The shared model is nonlinear because of drag, changing mass and pressure. The minimum force norm is a nonconvex constraint. Choose a nonlinear formulation or explicit successive approximations; an SOCP solver status alone does not validate the original problem.
+
+Each entry point receives the resolved shared configuration as self.config and the immutable model/target as self.problem. Use those objects when validating a candidate; do not reload default parameters in a law.
+
+Use final mass maximization at the fixed absolute 33 s epoch. Never call a free-final-time wrapper or restart a 33 s horizon at every update.
+
+```python
+from project3.engine import legacy_lcvx_inputs
+from project3.planning import check_candidate
+
+kwargs = legacy_lcvx_inputs(problem, estimate)
+# Existing Team 4 solve_pdg additionally needs N and a solver backend.
+# kwargs contains VACUUM bounds shifted once at the frozen planning pressure.
+# Its predicted NED forces must be converted to ENU before common validation.
+# The old frozen-pressure/specific-thrust model remains an approximation.
+
+metrics, rollout = check_candidate(
+    config, estimate, absolute_times_s, effective_forces_enu_n
+)
+if not metrics["accepted"]:
+    # Refine/replan or return a declared failure/fallback status.
+    ...
+```
+
+Supply one actual force per interval, each 0.1 s (only a final partial interval may be shorter), ending exactly at epoch 33. Numerical acceptance uses the tight offline tolerances (0.05 m / 0.02 m/s); this is a 3-DOF candidate check, and actual attitude/control tracking still requires native execution. The checker integrates the original nonlinear physics with the held force, checks actual norm/cone/ground/mass constraints and reports final mass/terminal residuals. It never accepts a relaxed thrust slack in place of the real force norm.
+
+## Native model and controls
+
+The matched baseline selects native point_mass aerodynamics: constant Cᴅ, zero lift/aerodynamic moment and zero fin area. Native attitude, mass properties, engine backpressure, control and allocation still run. Standard-atmosphere pressure is used consistently in allocation and the plant. The structural/RCS budgets and gravity constants are shared.
+
+Ideal actuator response is the initial integration baseline. Table aerodynamics or realistic actuator lag are separate declared model-mismatch experiments; they must not silently replace the matched baseline. Save the resolved native configuration for every such case.
+
+The common pointing reference uses minimum rotations through vertical and a 2 deg/s designed slew limit. The existing PD controller remains common to both laws. This does not certify real Falcon 9 attitude-control performance.
+
+## Checks and regeneration
+
+```console
+python -m unittest discover -s project3/tests -v
+python -m project3 audit
+python -m project3 verify
+python -m pytest tests/project3/test_native_integration.py tests/sim/test_multirate.py tests/gnc/test_allocation.py -q
+```
+
+The first three commands need only the standard library and saved reference. The native tests build/use the real extension and exercise actual sensors/navigation, cadence and physical-model parity.
+
+To regenerate the offline reference and figure:
 
 ```console
 python -m pip install -r requirements-project3-reference.txt
@@ -52,35 +98,6 @@ python -m project3.generate_reference --cold-start
 python -m project3.plot_reference
 ```
 
-Without --cold-start, the generator uses the matching saved solution as a solver seed.
-It refuses to replace outputs if either independent replay fails.
+A continuous collocation solution is only a seed. Final reference controls are refined against 0.1 s held commands and independently replayed at 0.01 and 0.005 s. No new outputs replace accepted artifacts if either replay fails. Saved references can warm-start regeneration but never bypass validation.
 
-## Team 4 integration seam
-
-Install the native Team 4 package with a C++ compiler using `python -m pip install -e ".[dev]"`.
-Anand and Philipp apply the common mapping **before** building the plant or GNC:
-
-```python
-from omegaconf import OmegaConf
-from project3.problem import load_config
-from project3.team4_config import common_overrides
-
-for path, value in common_overrides(load_config()).items():
-    OmegaConf.update(cfg, path, value, merge=False)
-```
-
-Select `gnc/guidance=project3_zem_zev` or `project3_optimization`, and `gnc/navigation=synthetic_eskf`.
-Both factories initialize the identical LandingProblem.
-Keep the repository root on the Python import path when Hydra changes the working directory.
-The two laws intentionally raise NotImplementedError until their owners implement them.
-
-Engine calibration uses vacuum_max = sea_level_max + p₀Aₑ and throttle_min = (sea_level_min + p₀Aₑ) / vacuum_max.
-These are **derived mapping values**, not an official vacuum-engine rating.
-Initial throttle is set to that minimum as a declared integration assumption.
-
-The native plant retains attitude-dependent aerodynamic tables, rotational inertia, RCS and actuator dynamics.
-The offline check uses constant-Cᴅ point-mass dynamics. The mapping does **not** make them identical:
-Anand and Philipp must document this model mismatch, check initial attitude/rates and actuator tracking, and save the resolved native configuration.
-Use one unchanged native setup for both laws; score Project 3 terminal metrics separately from legacy contact classification.
-
-For detailed original native interfaces, see [architecture](../1_architecture.md) and [adding a module](../2_adding_a_module.md).
+The integration fixture reserves 5% of the common force span and uses a 25° planning cone to leave tracking authority. Those reserves are not restrictions on either submitted guidance law and do not claim fuel optimality over the full common constraint set.

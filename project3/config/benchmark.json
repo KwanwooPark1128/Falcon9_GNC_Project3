@@ -59,7 +59,10 @@
     "sea_level_temperature_k": 288.15,
     "gas_constant_jpkgk": 287.05287,
     "temperature_lapse_kpm": 0.0065,
-    "geopotential_radius_m": 6356766.0
+    "geopotential_radius_m": 6356766.0,
+    "rcs_reserve_kg": 200.0,
+    "gravity_radius_m": 6371000.0,
+    "gravity_mu_m3ps2": 398600441800000.0
   },
   "comparison": {
     "maximum_thrust_tilt_deg": 30.0,
@@ -74,16 +77,22 @@
     ],
     "monotonic_descent": true,
     "guidance_period_s": 0.1,
-    "plant_step_s": 0.01,
+    "plant_step_s": 0.001,
     "mass_channel": "Ideal auxiliary mass estimate until a mass estimator is implemented.",
     "force_envelope": "Constant conservative intersection of altitude-dependent physical engine bounds over the corridor; no engine shutdown before the terminal event.",
     "control_period_s": 0.02,
-    "navigation_period_s": 0.01
+    "navigation_period_s": 0.01,
+    "command_hold": "zero_order",
+    "native_aero_model": "point_mass",
+    "native_actuator_model": "ideal",
+    "navigation_model": "synthetic_eskf",
+    "pointing_rate_limit_deg_s": 2.0
   },
   "evaluation": {
     "terminal_position_norm_m": 2.0,
     "terminal_speed_mps": 2.0,
-    "basis": "Project adoption of Cranfield2025 research thresholds; norm convention is our choice, not a Falcon 9 safety requirement."
+    "basis": "Project adoption of Cranfield2025 research thresholds; norm convention is our choice, not a Falcon 9 safety requirement.",
+    "terminal_time_tolerance_s": 0.01
   },
   "reference_numerics": {
     "control_intervals": 33,
@@ -91,7 +100,8 @@
     "terminal_position_tolerance_m": 0.05,
     "terminal_velocity_tolerance_mps": 0.02,
     "constraint_tolerance_n": 1.0,
-    "ground_tolerance_m": 0.01
+    "ground_tolerance_m": 0.01,
+    "interpolation": "zero_order_hold"
   },
   "source_ids": [
     "CRS11_DATA",
@@ -100,7 +110,8 @@
     "CRANFIELD2025",
     "MA2019_MODEL",
     "USSA1976",
-    "PROJECT_DESIGN"
+    "PROJECT_DESIGN",
+    "IERS_CONSTANTS"
   ],
   "sources": {
     "CRS11_DATA": {
@@ -142,7 +153,26 @@
       "used_for": "Tropospheric pressure/density and standard physical constants."
     },
     "PROJECT_DESIGN": {
-      "used_for": "Planar ground-track embedding in ENU; zero cross-track and wind; constant conservative thrust envelope; 33 s common fixed time; model parameter adoption; source-data-derived state treated as exact nominal model input; numerical resolution and scoring norm. Initial nose direction opposes velocity; zero body rates; 0.02 s control and 0.01 s navigation ticks are common integration settings. Native initial throttle is set to the derived minimum engine setting."
+      "used_for": "Planar ground-track embedding in ENU; zero cross-track and wind; constant conservative thrust envelope; 33 s common fixed time; model parameter adoption; source-data-derived state treated as exact nominal model input; numerical resolution and scoring norm. Initial nose direction opposes velocity; zero body rates; 0.02 s control and 0.01 s navigation ticks are common integration settings. Native initial throttle is set to the derived minimum engine setting. Structural dry mass excludes the 200 kg unspent RCS reserve; minimum total mass is 25800 kg. Common gravity uses the same mu/radius as the native plant. Commands are held for 0.1 s; native integration is 0.001 s. Matched native aero uses the declared constant Cd with zero lift/fins; ideal actuator response is the initial integration baseline. The 0.01 s terminal-time tolerance is a numerical scoring choice. The native pointing reference uses continuous minimum rotations and a shared 2 deg/s slew limit. A one-control-period thrust margin is derived from hydrostatic pressure gradient and the initial descent speed. Reference-test force/tilt reserves are only for the integration fixture; both guidance algorithms retain the common full constraints."
+    },
+    "IERS_CONSTANTS": {
+      "url": "https://hpiers.obspm.fr/eop-pc/models/constants.html",
+      "used_for": "Earth gravitational parameter; spherical 6371000 m reference radius retained from Team 4 as a modelling convention."
     }
+  },
+  "integration_fixture": {
+    "position_gains_s2": [
+      0.1,
+      0.1,
+      1.0
+    ],
+    "velocity_gains_s1": [
+      0.6,
+      0.6,
+      4.0
+    ],
+    "basis": "Existing Team 4 translational tracking gains, adopted for the reference integration fixture only; not either submitted guidance law. The integration fixture keeps 5 percent of the force span and 5 degrees of pointing authority in reserve; shared native pointing-reference slew is limited to 2 deg/s. These are declared controller/test-trajectory design settings, not Falcon 9 hardware specifications or restrictions on either submitted guidance law.",
+    "thrust_reserve_fraction_of_span": 0.05,
+    "thrust_tilt_limit_deg": 25.0
   }
 }
