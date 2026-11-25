@@ -7,7 +7,9 @@
 | project3/config/benchmark.json | Shared numerical settings, assumptions and sources |
 | project3/contracts.py, problem.py | Immutable inputs, common constraints and derived control-hold force margin |
 | project3/model.py | Variable-mass 3-DOF physics with standard atmosphere and matched inverse-square gravity |
-| project3/optimization.py | Nonlinear replanning and trajectory tracking |
+| project3/optimization.py | Preflight, fast replanning and trajectory tracking |
+| project3/realtime.py | Reduced sequential QP, sensitivities and nonlinear acceptance |
+| project3/benchmark.py | Repeated native timing and targeting measurements |
 | project3/zem_zev.py | Jaehyun's analytical guidance entry point |
 | project3/engine.py | Net/vacuum conversions, legacy LCvx inputs and explicit force projection |
 | project3/planning.py | Nonlinear held-force candidate rollout and feasibility check |

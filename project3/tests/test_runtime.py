@@ -110,6 +110,13 @@ class RuntimeTest(unittest.TestCase):
         self.assertFalse(result["checks"]["guidance_status"])
         self.assertEqual(result["guidance_deadline_misses"], 1)
 
+    def test_deadline_miss_fails_even_with_successful_targeting(self):
+        result = evaluate_episode(
+            self.config, self.rows(), [{"status": "ok", "compute_time_s": 0.101}]
+        )
+        self.assertFalse(result["passed"])
+        self.assertFalse(result["checks"]["guidance_deadline"])
+
     def test_main_engine_cannot_spend_reserved_rcs_gas(self):
         result = evaluate_episode(
             self.config, self.rows(final_mass=25700), [{"status": "ok", "compute_time_s": 0.001}]

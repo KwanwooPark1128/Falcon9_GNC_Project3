@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from time import perf_counter
 
 from .contracts import GuidanceCommand
 from .engine import bounded_force
@@ -19,9 +20,26 @@ class OptimizationGuidance:
     def initialize(self, problem):
         self.problem = problem
         self.plan = None
+        self.planner = None
         self.next_plan_s = 0.0
         self.failure = None
         self.solve_count = 0
+        self.preparation_time_s = 0.0
+        self.prepared = False
+
+    def prepare(self):
+        started = perf_counter()
+        from .optimal_control import solve_plan
+        from .realtime import RealtimePlanner
+
+        initial_plan = solve_plan(
+            self.config, self.settings, self.problem.initial_estimate, self._seed()
+        )
+        planner = RealtimePlanner(self.config, self.settings)
+        accepted_plan = planner.solve(self.problem.initial_estimate, initial_plan)
+        self.plan, self.planner = accepted_plan, planner
+        self.prepared = True
+        self.preparation_time_s = perf_counter() - started
 
     def _seed(self):
         import numpy as np
@@ -35,33 +53,24 @@ class OptimizationGuidance:
         return Plan(np.asarray(profile["times_s"]), np.asarray(profile["forces_enu_n"]), rows, {})
 
     def update(self, estimate):
-        from .optimal_control import PlanningError, solve_plan
+        from .optimal_control import PlanningError
 
         remaining = self.problem.time_to_go_s(estimate)
         if remaining <= 1e-9:
             return GuidanceCommand((0, 0, 0), "terminal")
+        if not self.prepared:
+            raise RuntimeError("Call prepare() before the episode starts")
         replan = estimate.time_s >= self.next_plan_s - 1e-9 and (
-            self.plan is None or remaining >= self.settings["minimum_replan_horizon_s"]
+            remaining >= self.settings["minimum_replan_horizon_s"]
         )
         if replan:
             self.solve_count += 1
             try:
-                self.plan = solve_plan(
-                    self.config, self.settings, estimate, self.plan or self._seed()
-                )
+                self.plan = self.planner.solve(estimate, self.plan)
                 self.failure = None
             except PlanningError as error:
                 self.failure = str(error)
             self.next_plan_s = estimate.time_s + self.settings["replan_period_s"]
-        if self.plan is None:
-            return GuidanceCommand(
-                bounded_force((0, 0, self.problem.command_thrust_min_n), self.problem),
-                "solver_failed",
-                {
-                    "reason": self.failure or "No accepted plan",
-                    "settings_sha256": self.settings_sha256,
-                },
-            )
         force, target = self.plan.sample(estimate.time_s)
         kp = self.settings["position_gains_s2"]
         kd = self.settings["velocity_gains_s1"]
@@ -80,6 +89,7 @@ class OptimizationGuidance:
             {
                 **self.plan.diagnostics,
                 "solve_count": self.solve_count,
+                "preparation_time_s": self.preparation_time_s,
                 "settings_sha256": self.settings_sha256,
                 "plan_epoch_s": float(self.plan.times[0]),
                 "failure": self.failure or "",

@@ -15,6 +15,7 @@
 namespace py = pybind11;
 
 void bind_native_plant(py::module_& m);
+void bind_native_point_mass(py::module_& m);
 void bind_native_scvx(py::module_& m);
 
 namespace {
@@ -362,5 +363,6 @@ PYBIND11_MODULE(_rlv_sim_native, m) {
           });
     m.def("transform_vectors", &transform_vectors_impl, py::arg("matrix"), py::arg("vectors"));
     bind_native_plant(m);
+    bind_native_point_mass(m);
     bind_native_scvx(m);
 }

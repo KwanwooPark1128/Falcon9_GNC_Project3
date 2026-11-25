@@ -51,6 +51,8 @@ class Team4GuidanceAdapter:
         return {"guidance_records": [], "project3_cache": {}}
 
     def __call__(self, x_hat: object, t: float, memory: dict):
+        started = perf_counter()
+        new_record = False
         estimate = estimate_from_navigation(x_hat)
         if abs(estimate.time_s - float(t)) > 1e-9:
             raise ValueError("Navigation and simulator epochs disagree")
@@ -65,7 +67,7 @@ class Team4GuidanceAdapter:
         if terminal:
             command = GuidanceCommand((0, 0, 0), "terminal")
         elif on_tick and cache.get("slot") != slot:
-            started = perf_counter()
+            new_record = True
             command = self.guidance.update(estimate)
             elapsed = perf_counter() - started
             records.append(
@@ -86,9 +88,14 @@ class Team4GuidanceAdapter:
         cache = {**cache, "last_call_s": float(t)}
         updated = {**memory, "guidance_records": records, "project3_cache": cache}
         force = thrust_for_team4(command)
-        if self.native_phase is None:
-            return force, updated
-        return self._pointing_command(force, x_hat, updated)
+        result = (
+            (force, updated)
+            if self.native_phase is None
+            else self._pointing_command(force, x_hat, updated)
+        )
+        if new_record:
+            result[1]["guidance_records"][-1]["compute_time_s"] = perf_counter() - started
+        return result
 
     def _pointing_command(self, force, x_hat, memory):
         """Minimum-rotation pointing avoids a 180-degree yaw/roll jump at vertical."""
@@ -159,6 +166,8 @@ def build(ctx):
     method = str(ctx.cfg.project3_method)
     guidance = methods[method](config)
     guidance.initialize(make_problem(config))
+    if hasattr(guidance, "prepare") and getattr(ctx, "phase", None) is not None:
+        guidance.prepare()
     return Team4GuidanceAdapter(
         guidance,
         config["comparison"]["guidance_period_s"],

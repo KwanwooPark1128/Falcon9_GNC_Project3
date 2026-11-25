@@ -83,6 +83,7 @@ def run_native(method="reference", navigation=None, seed=0, config_path=DEFAULT_
         native_actuator=bundle.meta["actuator_model"],
     )
     if method == "optimization" and records:
+        score["guidance_preparation_time_s"] = records[0]["diagnostics"]["preparation_time_s"]
         score["optimization_settings_sha256"] = records[0]["diagnostics"]["settings_sha256"]
         score["optimization_solves"] = max(
             row["diagnostics"].get("solve_count", 0) for row in records

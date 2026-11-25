@@ -31,7 +31,7 @@ Both native methods use continuous minimum-rotation attitude references and the 
 
 Each real guidance update records t, r̂, v̂, m̂, requested force, status, diagnostics and elapsed computation time. Native output separately records actual force and trajectory, navigation/sensors, resolved configuration and seed. Duplicate/fast control calls do not create fictitious solves.
 
-Return a visible non-ok status when optimization fails and a declared fallback is used. The common evaluator retains failure status even if fallback happens to reach the target. It reports deadline misses against the 0.1 s guidance period.
+Return a visible non-ok status when optimization fails and a declared fallback is used. The common evaluator retains failure status even if fallback happens to reach the target. A full adapter call exceeding the 0.1 s guidance period also fails the common score. Optimization preflight preparation occurs before the episode clock starts and is reported separately.
 
 Common scores use truth at the fixed terminal epoch, 2 m position norm and 2 m/s speed error, path/engine/mass constraints, and a designed 0.01 s epoch tolerance. Early contact does not pass just because the native landing class is soft. Native contact class and legacy success remain separate outputs.
 

@@ -1,6 +1,6 @@
 {
   "replan_period_s": 2,
-  "minimum_replan_horizon_s": 4,
+  "minimum_replan_horizon_s": 6,
   "force_reserve_fraction": 0.05,
   "planning_tilt_deg": 25,
   "planning_slew_deg_s": 1.8,
@@ -15,6 +15,11 @@
     4
   ],
   "maximum_iterations": 500,
-  "solver_tolerance": 1e-8,
-  "smoothness_weight": 0.000001
+  "solver_tolerance": 1e-08,
+  "smoothness_weight": 1e-06,
+  "correction_knots": 12,
+  "correction_trust_region": 0.01,
+  "qp_regularization": 0.05,
+  "qp_time_limit_s": 0.035,
+  "correction_reserve_fraction": 0.9
 }

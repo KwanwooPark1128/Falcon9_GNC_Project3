@@ -82,6 +82,7 @@ setup(
             [
                 "src/native/frames.cpp",
                 "src/native/plant.cpp",
+                "src/native/point_mass.cpp",
                 "src/native/scvx.cpp",
                 *(str(path) for path in qoco_sources),
             ],
