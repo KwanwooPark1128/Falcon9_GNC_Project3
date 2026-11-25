@@ -19,7 +19,7 @@ Develop **ZEM/ZEV and optimization-based terminal landing guidance** using one s
 Python 3.10+ and a C++20 compiler are required for the native pipeline.
 
 ```console
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,optimization]"
 python -m project3 audit
 python -m project3 verify
 python -m project3.native --method reference --navigation identity --output results/project3_reference
@@ -28,7 +28,7 @@ python -m project3.native --method optimization --check-config
 
 The reference command runs the **actual C++ plant, common attitude control and allocation** with a diagnostic reference follower. Identity navigation is an explicit deterministic integration check. Select `--navigation synthetic_eskf` for Team 4's IMU/GNSS/radar and ESKF pipeline.
 
-Implement [optimization.py](project3/optimization.py) or [zem_zev.py](project3/zem_zev.py), then change only `--method`. These two algorithm entry points remain intentionally unimplemented.
+The [optimization guidance](docs/project3/OPTIMIZATION.md) is implemented with nonlinear replanning and trajectory tracking. [ZEM/ZEV](project3/zem_zev.py) remains Jaehyun's development entry point. Change only `--method` to select a law.
 
 ## Shared baseline
 

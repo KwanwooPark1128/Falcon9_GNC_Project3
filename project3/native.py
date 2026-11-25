@@ -82,6 +82,11 @@ def run_native(method="reference", navigation=None, seed=0, config_path=DEFAULT_
         native_aero=bundle.meta["aero_model"],
         native_actuator=bundle.meta["actuator_model"],
     )
+    if method == "optimization" and records:
+        score["optimization_settings_sha256"] = records[0]["diagnostics"]["settings_sha256"]
+        score["optimization_solves"] = max(
+            row["diagnostics"].get("solve_count", 0) for row in records
+        )
     return cfg, score, rows, records, result
 
 

@@ -25,7 +25,7 @@
     845162.1068994949
   ],
   "reference_model": "3-DOF point mass, drag, variable mass, pressure-corrected engine",
-  "guidance_implementations": "ZEM/ZEV and optimization are development entry points",
+  "guidance_implementations": "Nonlinear optimization is implemented; ZEM/ZEV is a development entry point",
   "minimum_total_mass_kg": 25800.0,
   "minimum_command_force_n": 511950.0357159573,
   "command_hold": "zero_order",

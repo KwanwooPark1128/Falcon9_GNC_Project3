@@ -20,6 +20,6 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - run: python -m pip install -e ".[dev]"
-      - run: python -m ruff check project3 src/core/atmosphere.py tests/project3/test_native_integration.py
-      - run: python -m pytest tests/project3/test_native_integration.py tests/sim/test_multirate.py tests/gnc/test_allocation.py -q
+      - run: python -m pip install -e ".[dev,optimization]"
+      - run: python -m ruff check project3 src/core/atmosphere.py tests/project3
+      - run: python -m pytest tests/project3 tests/sim/test_multirate.py tests/gnc/test_allocation.py -q

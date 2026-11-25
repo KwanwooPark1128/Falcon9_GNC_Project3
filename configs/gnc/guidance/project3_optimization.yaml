@@ -1,4 +1,4 @@
-# Project 3 shared case. The algorithm entry point is intentionally unimplemented.
+# Fixed-epoch nonlinear optimization with closed-loop trajectory tracking.
 powered_descent_method: project3_optimization
 project3_method: optimization
 project3_config: ???

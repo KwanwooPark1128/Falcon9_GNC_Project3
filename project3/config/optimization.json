@@ -1,0 +1,20 @@
+{
+  "replan_period_s": 2,
+  "minimum_replan_horizon_s": 4,
+  "force_reserve_fraction": 0.05,
+  "planning_tilt_deg": 25,
+  "planning_slew_deg_s": 1.8,
+  "position_gains_s2": [
+    0.1,
+    0.1,
+    1
+  ],
+  "velocity_gains_s1": [
+    0.6,
+    0.6,
+    4
+  ],
+  "maximum_iterations": 500,
+  "solver_tolerance": 1e-8,
+  "smoothness_weight": 0.000001
+}

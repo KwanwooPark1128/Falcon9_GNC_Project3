@@ -139,8 +139,10 @@ class CommonCaseTest(unittest.TestCase):
         for method in ("zem_zev", "optimization"):
             adapter = build(SimpleNamespace(cfg=SimpleNamespace(project3_method=method)))
             problems.append(adapter.guidance.problem)
-            with self.assertRaises(NotImplementedError):
-                adapter.guidance.update(problems[-1].initial_estimate)
+            self.assertEqual(adapter.guidance.config, load_config())
+            if method == "zem_zev":
+                with self.assertRaises(NotImplementedError):
+                    adapter.guidance.update(problems[-1].initial_estimate)
         self.assertEqual(problems[0], problems[1])
 
     def test_saved_reference_passes_independent_replay(self):

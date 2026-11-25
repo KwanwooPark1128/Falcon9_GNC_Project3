@@ -45,7 +45,9 @@ def audit() -> dict:
         "initial_mass_kg": problem.initial_estimate.mass_kg,
         "common_force_bounds_n": [problem.thrust_min_n, problem.thrust_max_n],
         "reference_model": "3-DOF point mass, drag, variable mass, pressure-corrected engine",
-        "guidance_implementations": "ZEM/ZEV and optimization are development entry points",
+        "guidance_implementations": (
+            "Nonlinear optimization is implemented; ZEM/ZEV is a development entry point"
+        ),
         "minimum_total_mass_kg": problem.model.minimum_mass_kg,
         "minimum_command_force_n": problem.command_thrust_min_n,
         "command_hold": config["comparison"]["command_hold"],

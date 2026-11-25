@@ -7,7 +7,7 @@
 | project3/config/benchmark.json | Shared numerical settings, assumptions and sources |
 | project3/contracts.py, problem.py | Immutable inputs, common constraints and derived control-hold force margin |
 | project3/model.py | Variable-mass 3-DOF physics with standard atmosphere and matched inverse-square gravity |
-| project3/optimization.py | Kwanwoo's online optimization entry point |
+| project3/optimization.py | Nonlinear replanning and trajectory tracking |
 | project3/zem_zev.py | Jaehyun's analytical guidance entry point |
 | project3/engine.py | Net/vacuum conversions, legacy LCvx inputs and explicit force projection |
 | project3/planning.py | Nonlinear held-force candidate rollout and feasibility check |
@@ -27,12 +27,12 @@
 From the repository root, with Python 3.10+ and a C++20 compiler:
 
 ```console
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,optimization]"
 python -m project3.native --method reference --navigation identity --output results/project3_reference
 python -m project3.native --method optimization --check-config
 ```
 
-The check-config command resolves the complete setup without invoking the unfinished law. After implementing update(), use:
+The check-config command resolves the setup without invoking guidance. Optimization is implemented; ZEM/ZEV requires its assigned implementation. Run:
 
 ```console
 python -m project3.native --method optimization --navigation synthetic_eskf --output results/project3_optimization
@@ -43,7 +43,11 @@ Both laws receive the same problem and pipeline. Outputs include summary.json, g
 
 The reference runner is a deterministic integration fixture with identity navigation. Its tracking gains and interior reference reserves are declared in configuration. Synthetic-navigation uncertainty runs may fail targeting or path constraints; those failures are retained.
 
-## Optimization starting point
+## Optimization implementation
+
+See [OPTIMIZATION.md](OPTIMIZATION.md) for the implemented nonlinear formulation, settings, failure handling and runtime limits.
+
+## Alternative legacy solver inputs
 
 The shared model is nonlinear because of drag, changing mass and pressure. The minimum force norm is a nonconvex constraint. Choose a nonlinear formulation or explicit successive approximations; an SOCP solver status alone does not validate the original problem.
 
