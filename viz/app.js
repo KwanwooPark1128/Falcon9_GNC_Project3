@@ -745,6 +745,7 @@ function buildEnvironment(scene, renderer, sun, groundY, site) {
     terrain.rotation.x = -Math.PI / 2; terrain.position.y = groundY - 0.1;
     terrain.name = "land-surface"; terrain.receiveShadow = true; scene.add(terrain);
     for (const [name, point] of [["launch-pad", site.launch_position], ["landing-target", [0, 0, 0]]]) {
+      if (!point) continue;
       const pad = new THREE.Mesh(new THREE.CylinderGeometry(30, 30, 0.2, 64),
         new THREE.MeshStandardMaterial({ color: 0x252c33, roughness: 0.8 }));
       pad.name = name; pad.position.set(point[0], groundY, point[2]);

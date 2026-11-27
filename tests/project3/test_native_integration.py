@@ -71,3 +71,23 @@ def test_synthetic_navigation_is_in_the_real_native_loop():
             ned_to_enu(history.estimate.r_ned[index]),
         )
         assert "compute_time_s" in row
+
+
+def test_project3_replay_preserves_recorded_pose_and_contact_status(tmp_path):
+    import json
+
+    from project3.replay import export_replay
+
+    cfg = compose_native_config("reference", "identity")
+    cfg.scenario.horizon.t_max = 0.2
+    _, result = run_configured(cfg)
+    path = tmp_path / "replay.json"
+    export_replay(cfg, result, {"passed": False}, path)
+    replay = json.loads(path.read_text())
+    assert replay["meta"]["scene"]["kind"] == "land"
+    assert replay["meta"]["scene"]["launch_position"] is None
+    assert replay["meta"]["project3"]["fixed_epoch_score"]["passed"] is False
+    assert replay["meta"]["kpi"]["success"] == bool(result.success)
+    np.testing.assert_allclose(replay["frames"][0]["p"], [0, 4739, 1163])
+    assert replay["frames"][-1]["t"] == 0.2
+    assert np.linalg.norm(replay["frames"][0]["q"]) == pytest.approx(1)

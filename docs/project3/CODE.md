@@ -107,3 +107,15 @@ python -m project3.plot_reference
 A continuous collocation solution is only a seed. Final reference controls are refined against 0.1 s held commands and independently replayed at 0.01 and 0.005 s. No new outputs replace accepted artifacts if either replay fails. Saved references can warm-start regeneration but never bypass validation.
 
 The integration fixture reserves 5% of the common force span and uses a 25° planning cone to leave tracking authority. Those reserves are not restrictions on either submitted guidance law and do not claim fuel optimality over the full common constraint set.
+
+
+## 3D flight replay
+
+The Three.js viewer in viz/ is inherited from the Team 4 baseline (30fa6c4); it was already present in upstream commit a088665. Project 3 adds the replay export bridge, using recorded position, quaternion and engine data.
+
+```console
+python -m project3.native --method optimization --navigation identity --replay --output results/project3_visual
+python scripts/view_replay.py results/project3_visual --system
+```
+
+Select Chase to follow the rocket, Orbit to rotate around it, or Pad for a ground view. Playback and replay export are post-processing; they do not affect guidance timing or certify physical touchdown. Project 3 selects a stationary ground scene. Existing model credits remain visible.

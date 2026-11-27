@@ -101,6 +101,9 @@ def main():
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--output", type=Path, default=ROOT / "results" / "project3")
     parser.add_argument("--check-config", action="store_true")
+    parser.add_argument(
+        "--replay", action="store_true", help="Export the existing 3D viewer replay"
+    )
     args = parser.parse_args()
     from omegaconf import OmegaConf
 
@@ -147,6 +150,10 @@ def main():
         from sim.telemetry import write_telemetry
 
         write_telemetry(result, output)
+    if args.replay:
+        from .replay import export_replay
+
+        export_replay(cfg, result, score, output / "replay.json")
     print(json.dumps(score, indent=2, allow_nan=False))
     if not score["passed"]:
         raise SystemExit(1)
