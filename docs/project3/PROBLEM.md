@@ -84,6 +84,6 @@ The fixture reserves 5% of the common force span and uses a 25° planning cone, 
 
 Offline/candidate numerical acceptance uses 0.05 m position, 0.02 m/s speed, 1 N force and 0.01 m ground tolerances. A 0.02 m/s numerical allowance is used for monotonic descent. Native performance scoring uses the separate 2 m / 2 m/s thresholds and fixed-epoch test. Signed residuals are retained; ground misses are not clamped.
 
-The actual native reference snapshot reports fixed-time targeting and contact classification separately. Reaching the terminal tolerance above ground does not prove physical touchdown. Early native contact does not satisfy the common fixed-epoch comparison.
+Overall Project 3 success requires both fixed-time targeting and actual safe contact. Reaching the terminal tolerance above ground does not prove physical touchdown. Early native contact does not satisfy the common fixed-epoch comparison. The inherited Team 4 contact thresholds (sink ≤ 2 m/s, horizontal speed ≤ 1 m/s, tilt ≤ 5°, angular rate ≤ 0.1 rad/s) are unchanged project assumptions in src/sim/contact.py, not certified Falcon 9 limits. The current optimization implementation has not passed this complete benchmark.
 
 See [offline evidence](../../artifacts/project3/reference_summary.json), [native fixture snapshot](../../artifacts/project3/native_reference_summary.json), [interface](INTERFACES.md) and [sources](SOURCES.md).

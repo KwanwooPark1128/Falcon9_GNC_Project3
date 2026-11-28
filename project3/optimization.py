@@ -74,6 +74,22 @@ class OptimizationGuidance:
         force, target = self.plan.sample(estimate.time_s)
         kp = self.settings["position_gains_s2"]
         kd = self.settings["velocity_gains_s1"]
+        blend = min(
+            1.0,
+            max(
+                0.0,
+                (estimate.time_s - self.settings["terminal_tracking_start_s"])
+                / self.settings["terminal_tracking_ramp_s"],
+            ),
+        )
+        kp = [
+            a + blend * (b - a)
+            for a, b in zip(kp, self.settings["terminal_position_gains_s2"], strict=True)
+        ]
+        kd = [
+            a + blend * (b - a)
+            for a, b in zip(kd, self.settings["terminal_velocity_gains_s1"], strict=True)
+        ]
         requested = tuple(
             force[j]
             + estimate.mass_kg

@@ -1,6 +1,8 @@
-"""Common fixed-epoch targeting scores, separate from native contact classification."""
+"""Require fixed-epoch targeting, actual ground contact and safe touchdown pose."""
 
 from math import isfinite
+
+from sim.contact import SOFT_HORIZONTAL_MPS, SOFT_RATE_RADPS, SOFT_SINK_MPS, SOFT_TILT_DEG
 
 from .verification import profile_metrics
 
@@ -32,10 +34,32 @@ def evaluate_episode(config, rows, guidance_records, *, native_contact=None):
         "guidance_status": statuses_ok,
         "guidance_deadline": bool(times) and deadline_misses == 0,
     }
+    targeting_passed = all(checks.values())
+    contact = native_contact or {}
+
+    def within(name, limit):
+        value = contact.get(name)
+        return value is not None and isfinite(value) and 0 <= value <= limit
+
+    touchdown_checks = {
+        "ground_contact": contact_time is not None,
+        "touchdown_position": within(
+            "position_error_m", config["evaluation"]["terminal_position_norm_m"]
+        ),
+        "touchdown_total_speed": within("speed_mps", config["evaluation"]["terminal_speed_mps"]),
+        "touchdown_sink": within("sink_mps", SOFT_SINK_MPS),
+        "touchdown_horizontal_speed": within("horizontal_speed_mps", SOFT_HORIZONTAL_MPS),
+        "touchdown_upright": within("tilt_deg", SOFT_TILT_DEG),
+        "touchdown_angular_rate": within("rate_radps", SOFT_RATE_RADPS),
+        "native_soft_contact": contact.get("classification") == "soft",
+    }
+    checks.update(touchdown_checks)
     return {
         **result,
         "checks": checks,
         "passed": all(checks.values()),
+        "targeting_passed": targeting_passed,
+        "contact_quality_passed": all(touchdown_checks.values()),
         "terminal_time_s": end_time,
         "terminal_time_error_s": end_time - target_time,
         "first_contact_time_s": contact_time,
@@ -45,6 +69,6 @@ def evaluate_episode(config, rows, guidance_records, *, native_contact=None):
         "guidance_deadline_misses": deadline_misses,
         "native_contact": native_contact,
         "interpretation": (
-            "Common fixed-time targeting score; native contact class is reported separately"
+            "Success requires fixed-time targeting, actual soft contact, upright pose and deadlines"
         ),
     }

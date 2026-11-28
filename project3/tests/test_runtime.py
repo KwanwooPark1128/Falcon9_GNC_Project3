@@ -92,12 +92,25 @@ class RuntimeTest(unittest.TestCase):
             (end_time, 0, 0, 0, 0, 0, 0, final_mass, 0, 0, 600000),
         ]
 
+    def contact(self, **changes):
+        return {
+            "classification": "soft",
+            "legacy_success": True,
+            "position_error_m": 0.0,
+            "speed_mps": 0.0,
+            "sink_mps": 0.0,
+            "horizontal_speed_mps": 0.0,
+            "tilt_deg": 0.0,
+            "rate_radps": 0.0,
+            **changes,
+        }
+
     def test_early_native_soft_contact_does_not_satisfy_fixed_time(self):
         result = evaluate_episode(
             self.config,
             self.rows(end_time=31),
             [{"status": "ok", "compute_time_s": 0.001}],
-            native_contact={"legacy_success": True, "classification": "soft"},
+            native_contact=self.contact(),
         )
         self.assertFalse(result["passed"])
         self.assertFalse(result["checks"]["fixed_terminal_epoch"])
@@ -144,9 +157,43 @@ class RuntimeTest(unittest.TestCase):
 
     def test_matched_nominal_target_and_reserve_pass(self):
         result = evaluate_episode(
-            self.config, self.rows(), [{"status": "ok", "compute_time_s": 0.001}]
+            self.config,
+            self.rows(),
+            [{"status": "ok", "compute_time_s": 0.001}],
+            native_contact=self.contact(),
         )
         self.assertTrue(result["passed"], result)
+
+    def test_targeting_above_ground_is_not_a_landing(self):
+        rows = self.rows()
+        rows[-1] = (33, 0, 0, 0.001, 0, 0, 0, 29000, 0, 0, 600000)
+        result = evaluate_episode(
+            self.config,
+            rows,
+            [{"status": "ok", "compute_time_s": 0.001}],
+            native_contact=self.contact(),
+        )
+        self.assertTrue(result["targeting_passed"])
+        self.assertFalse(result["checks"]["ground_contact"])
+        self.assertFalse(result["passed"])
+
+    def test_contact_pose_and_component_speeds_are_required(self):
+        for field, value, check in [
+            ("tilt_deg", 9.65, "touchdown_upright"),
+            ("rate_radps", 0.11, "touchdown_angular_rate"),
+            ("horizontal_speed_mps", 1.1, "touchdown_horizontal_speed"),
+            ("sink_mps", 2.1, "touchdown_sink"),
+            ("tilt_deg", float("nan"), "touchdown_upright"),
+        ]:
+            with self.subTest(field=field, value=value):
+                result = evaluate_episode(
+                    self.config,
+                    self.rows(),
+                    [{"status": "ok", "compute_time_s": 0.001}],
+                    native_contact=self.contact(**{field: value}),
+                )
+                self.assertFalse(result["checks"][check])
+                self.assertFalse(result["passed"])
 
 
 if __name__ == "__main__":

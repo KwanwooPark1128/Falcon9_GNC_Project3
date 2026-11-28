@@ -71,6 +71,9 @@ def solve_plan(config, settings, estimate, seed):
     opti.subject_to(opti.bounded(lower / force_scale, magnitudes, upper / force_scale))
     opti.subject_to(u[2, :] >= cos(radians(tilt)) * magnitudes)
     directions = u / ca.repmat(magnitudes, 3, 1)
+    vertical_count = round(settings.get("terminal_vertical_hold_s", 0.0) / step)
+    if vertical_count:
+        opti.subject_to(u[:2, -min(vertical_count, count) :] == 0)
     if count > 1:
         opti.subject_to(
             ca.sum1(directions[:, 1:] * directions[:, :-1]) >= cos(radians(slew) * step)

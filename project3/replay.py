@@ -8,6 +8,8 @@ def export_replay(cfg, result, score, path):
     document = build_replay_doc(result, build_plant(cfg), cfg)
     document["meta"]["scenario"] = "project3_terminal_landing"
     document["meta"]["scene"].update(kind="land", launch_position=None)
+    document["meta"]["kpi"]["native_contact_success"] = bool(result.success)
+    document["meta"]["kpi"]["success"] = bool(score["passed"])
     document["meta"]["project3"] = {
         "fixed_epoch_score": score,
         "interpretation": (

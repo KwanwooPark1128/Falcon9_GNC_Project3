@@ -94,6 +94,10 @@ class Team4GuidanceAdapter:
             else self._pointing_command(force, x_hat, updated)
         )
         if new_record:
+            if self.native_phase is not None:
+                result[1]["guidance_records"][-1]["limited_force_enu_n"] = list(
+                    ned_to_enu(result[0].thrust_vector)
+                )
             result[1]["guidance_records"][-1]["compute_time_s"] = perf_counter() - started
         return result
 
@@ -111,7 +115,9 @@ class Team4GuidanceAdapter:
             command = command.replace(active_engines=np.zeros_like(self.active_engines))
         if previous.get("slot") == slot:
             return command.replace(
-                q_ref=np.asarray(previous["q"]), w_ref=np.asarray(previous["rate"])
+                thrust_vector=dcm_from_quat(previous["q"])[:, 0] * np.linalg.norm(force),
+                q_ref=np.asarray(previous["q"]),
+                w_ref=np.asarray(previous["rate"]),
             ), memory
         old_q = np.asarray(previous.get("q", x_hat.q_bn), float)
         old_axis = dcm_from_quat(old_q)[:, 0]
@@ -144,7 +150,8 @@ class Team4GuidanceAdapter:
                 "rate": rate.tolist(),
             },
         }
-        return command.replace(q_ref=q_ref, w_ref=rate), memory
+        applied_force = dcm_from_quat(q_ref)[:, 0] * magnitude
+        return command.replace(thrust_vector=applied_force, q_ref=q_ref, w_ref=rate), memory
 
     def track(self, x_hat, t, memory):
         return self(x_hat, t, memory)

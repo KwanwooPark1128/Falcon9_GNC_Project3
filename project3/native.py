@@ -7,6 +7,7 @@ python -m project3.native --method optimization --check-config
 import argparse
 import csv
 import json
+from math import degrees
 from pathlib import Path
 
 from .problem import DEFAULT_CONFIG, data_digest, load_config
@@ -72,6 +73,12 @@ def run_native(method="reference", navigation=None, seed=0, config_path=DEFAULT_
             "classification": result.landing_class,
             "legacy_success": bool(result.success),
             "termination_reason": int(result.termination_reason),
+            "position_error_m": float(result.landing_position_error),
+            "speed_mps": float(result.landing_speed),
+            "sink_mps": float(result.landing_speed_vertical),
+            "horizontal_speed_mps": float(result.landing_speed_horizontal),
+            "tilt_deg": degrees(float(result.landing_tilt)),
+            "rate_radps": float(result.landing_rate),
         },
     )
     score.update(
@@ -82,6 +89,17 @@ def run_native(method="reference", navigation=None, seed=0, config_path=DEFAULT_
         native_aero=bundle.meta["aero_model"],
         native_actuator=bundle.meta["actuator_model"],
     )
+    if result.navigation is not None:
+        history = result.navigation
+        score["final_navigation_error"] = {
+            "time_s": float(history.estimate.t[-1]),
+            "position_enu_m": list(
+                ned_to_enu(history.estimate.r_ned[-1] - history.truth.r_ned[-1])
+            ),
+            "velocity_enu_mps": list(
+                ned_to_enu(history.estimate.v_ned[-1] - history.truth.v_ned[-1])
+            ),
+        }
     if method == "optimization" and records:
         score["guidance_preparation_time_s"] = records[0]["diagnostics"]["preparation_time_s"]
         score["optimization_settings_sha256"] = records[0]["diagnostics"]["settings_sha256"]

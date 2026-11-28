@@ -44,6 +44,8 @@ def test_initial_plan_solves_and_passes_independent_rollout(law):
     assert plan.times[-1] == 33
     assert len(plan.forces) == 330
     assert plan.diagnostics["predicted_fuel_kg"] > 0
+    tail = round(law.settings["terminal_vertical_hold_s"] / 0.1)
+    np.testing.assert_allclose(plan.forces[-tail:, :2], 0, atol=1e-6)
 
 
 def test_preflight_failure_cannot_start_guidance(law):

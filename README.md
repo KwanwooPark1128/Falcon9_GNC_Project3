@@ -38,7 +38,7 @@ Guidance runs every 0.1 s with zero-order-held force. Control runs every 0.02 s,
 
 ![Offline held-force feasibility check](artifacts/project3/reference_check.png)
 
-The [offline summary](artifacts/project3/reference_summary.json) verifies the held-force problem. The [native reference snapshot](artifacts/project3/native_reference_summary.json) records fixed-time targeting separately from native contact classification. Passing terminal targeting does not itself mean physical touchdown occurred.
+The [offline summary](artifacts/project3/reference_summary.json) verifies the held-force problem. The [native reference snapshot](artifacts/project3/native_reference_summary.json) records fixed-time targeting separately from native contact classification. Overall success also requires actual soft contact, upright pose and the fixed-time condition. The current optimization implementation has not passed all of these conditions with synthetic navigation.
 
 The reference follower and its interior test trajectory are integration fixtures, not either submitted guidance law. No completed optimization/ZEM-ZEV comparison is claimed.
 
