@@ -1,0 +1,99 @@
+# Project 3 Integration & Verification Progress
+
+Base commit: `4136ef2` (`main`).
+
+## T0: Environment setup and starter installation
+
+- **Commands run:**
+  - `python3 -m venv .venv`
+  - `.venv/bin/python -m pip install -e ".[dev,optimization]"`
+  - `cp docs/project3/starter/{episode.py,cases.py,metrics.py} project3/`
+  - `cp docs/project3/starter/scenarios.json project3/config/`
+  - `cp docs/project3/starter/test_episode.py tests/project3/`
+  - `.venv/bin/python -m unittest discover -s project3/tests`
+  - `.venv/bin/python -m ruff check project3 tests/project3`
+  - `.venv/bin/python -m pytest tests/project3 tests/sim/test_multirate.py tests/gnc/test_allocation.py tests/test_synthetic_eskf.py -q -rs`
+- **Result:**
+  - 30 unittest tests passed.
+  - `ruff check` passed with 0 issues.
+  - 67 pytest tests passed (49 existing + 18 new, 0 skipped) in 122.80 s.
+- **Open problems:** None.
+
+## T1: Reproduce reference numbers
+
+- **Commands run:**
+  - Ran `run_episode(expand(load_cases()[cid], "reference", 0))` for all 7 rows of `starter/README.md §3` on commit `4136ef2`, saving outputs to `results/check/<cid>` (`full_logs=True` for `D_cd_p0_55`).
+- **Result (all 7 match reference numbers):**
+  - `A_identity`: pos=0.542 m, vel=0.017 m/s, t=33.000 s, pass=True
+  - `A_eskf`: pos=0.774 m, vel=1.034 m/s, t=32.878 s, pass=False
+  - `D_thrust_p0_98`: pos=0.195 m, vel=2.747 m/s, t=32.682 s, pass=False
+  - `D_cd_p0_55`: pos=80.438 m, vel=247.316 m/s, t=19.963 s, pass=False
+  - `D_wind_toward_east_5`: pos=0.659 m, vel=0.238 m/s, t=32.971 s, pass=False
+  - `C_outlier_gated`: pos=0.740 m, vel=1.055 m/s, t=32.876 s, pass=False
+  - `C_outlier_ungated`: pos=1.926 m, vel=1.744 m/s, t=33.000 s, pass=False
+- **Open problems:** None.
+
+## T2: Campaign runner (`project3/campaign.py`)
+
+- **Commands run:**
+  - `.venv/bin/python -m project3.campaign --list`
+  - `.venv/bin/python -m ruff check project3 tests/project3`
+  - `.venv/bin/python -m pytest tests/project3/test_campaign.py -v`
+  - `.venv/bin/python -m project3.campaign --name smoke --smoke --methods reference optimization --workers 2`
+- **Result:**
+  - `--list` reports 140 cases and 1448 episodes per method for `--all` (excluding `E_mc_half`).
+  - All 9 tests in `tests/project3/test_campaign.py` passed (list counts, smoke selection, `--final` guards, resume skip/rerun, forced crash/exception recording, serial-equals-two-workers).
+  - Smoke campaign completed on commit `4136ef2` with 14/14 episodes completed in 78.9 s (`results/campaigns/smoke/`).
+- **Open problems:** None.
+
+## T3: Extended metrics (`project3/metrics.py`) and analysis (`project3/analysis.py`)
+
+- **Commands run:**
+  - `.venv/bin/python -m ruff check project3 tests/project3`
+  - `.venv/bin/python -m pytest tests/project3/test_analysis.py -v`
+  - `.venv/bin/python -m project3.analysis results/campaigns/smoke` (run twice, compared SHA-256 of all outputs)
+- **Result:**
+  - Extended `episode_row` in `project3/metrics.py` with all remaining Plan 2 §4.2 columns (group, hashes, sampled parameters, individual `check_*` booleans, time error, touchdown contact metrics, force/tilt/vertical-speed/dry-mass constraints, command tilt/rate/RMS, solver timing/failures, NEES coverage).
+  - Implemented `project3/analysis.py` producing `episodes.csv`, `summary_by_case.json`, and `comparison.md` (with `not_implemented` exclusion, mixed-commit guard, exact McNemar p-values, and seeded 10,000-resample bootstrap 95% CIs; fuel filtered to paired runs with `end_time_s >= 32.9` and not diverged).
+  - All 5 tests in `tests/project3/test_analysis.py` passed; `ruff check` passed.
+  - Running `project3.analysis` twice on `results/campaigns/smoke` produced byte-identical `episodes.csv`, `summary_by_case.json`, and `comparison.md`.
+- **Open problems:** None.
+
+## T4: Navigation accuracy and consistency check (`project3/nav_check.py`)
+
+- **Commands run:**
+  - `.venv/bin/python -m ruff check project3 tests/project3`
+  - `.venv/bin/python -m pytest tests/project3/test_nav_check.py -v`
+  - `.venv/bin/python -m project3.nav_check --seeds 20 --output results/nav_check`
+- **Result (`A_eskf`, `reference`, seeds 0–19, commit `4136ef2`):**
+  - Position norm RMSE median: 0.541 m; end error median: 0.234 m (max 0.555 m).
+  - Velocity norm RMSE median: 0.076 m/s; end error median: 0.037 m/s (max 0.114 m/s).
+  - Seeds 0–4 end errors: 0.145–0.288 m (< 1.0 m) and 0.024–0.056 m/s (< 0.2 m/s).
+  - Per-axis 3σ coverage median = 1.000 across all 6 ENU axes (min across seeds: 0.960 pos U, 0.939 vel U).
+  - 6-state mean NEES across 20 seeds: 92.2% of common epochs inside 95% χ²(120)/20 bounds `[4.58, 7.61]`, overall mean 6.05 (brief transient excursion near t ≈ 20 s peaking around 10.8).
+  - Outputs: `results/nav_check/nav_report.json`, `results/nav_check/nav_errors.png`, `results/nav_check/nav_nees.png` (both figures inspected).
+- **Open problems:** None.
+
+## Post-T4: Reproduce Plan 1 §3.1 (seeds 0–19) and update documentation
+
+- **Commands run:**
+  - `.venv/bin/python -m project3.campaign --name baseline_s20 --cases A_identity --methods reference optimization --workers 2`
+  - `.venv/bin/python -m project3.campaign --name baseline_s20 --cases A_eskf --seeds 0 20 --methods reference optimization --workers 2`
+  - `.venv/bin/python -m project3.analysis results/campaigns/baseline_s20`
+- **Result (`baseline_s20`, base commit `4136ef2`):**
+  - `A_identity` (seed 0): `reference` 1/1 pass (0.54 m, 0.02 m/s); `optimization` 1/1 pass (0.38 m, 0.07 m/s).
+  - `A_eskf` (seeds 0–19): `reference` 5/20 L1 pass, 20/20 L2 terminal_ok, 0 diverged, 13 early contacts (min 32.772 s); `optimization` 0/20 L1 pass, 15/20 L2 terminal_ok, 5 diverged (up to 150.02 m, 265.19 m/s), 17 early contacts, 19 runs with fallback ticks.
+  - Updated `docs/project3/PLAN_1_INTEGRATION.md` (§3.1 and §8) and `docs/project3/CODE.md`.
+- **Open problems:** Team decisions D1–D5 in `docs/project3/DEVELOPMENT.md` remain open; Plan 2 tasks T5–T8 (figures, verification checklist, screening, final campaign) are next once ready.
+
+## Plan 1 Hardening (adapted 2026-11-30)
+
+- **Changes implemented (uncommitted on `integration_philipp`):**
+  1. Direct no-truth-leakage proof (`test_guidance_receives_navigation_estimate_never_truth` in `tests/project3/test_episode.py`).
+  2. Attitude estimation error logged in `series.npz` (`nav_att_err_deg`), `metrics.py` (`nav_attitude_rmse_deg`, `nav_attitude_end_deg`), and `nav_check.py` (`nav_attitude.png`).
+  3. `nav_check.py` extended with `--case <ID>` (e.g. `C_bias_random`) and `--ins-comparison` (offline INS-only vs. ESKF via `validation.navigation.write_navigation_comparison`).
+  4. `campaign.py` extended with `--verify-serial N` repeatability audit (`repeatability_check.json`, distinguishing `guidance_deadline`-only flips from physics/level flips).
+  5. Self-activating ZEM/ZEV contract test (`test_zem_zev_contract_self_activating`).
+- **Results (`nav_check --seeds 20 --ins-comparison --output results/nav_check`, commit `9a0bfe6`):**
+  - Closed-loop 20-seed attitude error: median RMSE 0.622 deg, end median 0.287 deg (max 0.797 deg).
+  - Offline INS-only vs. ESKF (seed 0): INS-only pos RMSE 101.49 m / vel RMSE 7.97 m/s / att RMSE 1.43 deg vs. ESKF pos RMSE 0.64 m / vel RMSE 0.070 m/s / att RMSE 0.58 deg; vertical-velocity 3σ coverage = 0.887 (reported as-is).

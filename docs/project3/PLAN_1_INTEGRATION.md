@@ -85,18 +85,18 @@ Checked on 2026-11-29 (Ubuntu, g++ 15.2, Python 3.14.4; CI uses 3.12): 30 unitte
 
 ## 3. Measured status (read before writing any code)
 
-Measured on commit `d8a238a` (branch `philipp`) with temporary scripts that are **not in the repository**. The last step in §7 reproduces these numbers with the real runner; until then treat them as indicative. Machine: i7-7500U, 4 logical CPUs. Seeds 0–19, paired.
+§3.1 below was reproduced with the campaign runner (`project3.campaign --name baseline_s20`, `project3.analysis`, and `project3.nav_check --seeds 20`) on base commit `4136ef2` (`main`). Machine: i7-7500U, 2 physical cores (4 logical CPUs), `--workers 2`. Seeds 0–19, paired. (§3.2 branch comparisons remain from the earlier probe on `d8a238a` and `c42631f`.)
 
 ### 3.1 Nominal
 
-| Method | Navigation | Official pass | Notes |
-|---|---|---|---|
-| reference | identity | 1/1 | 0.54 m, 0.02 m/s |
-| optimization | identity | 1/1 | 0.38 m, 0.07 m/s; preflight ≈ 6–7 s |
-| reference | synthetic_eskf | 5/20 | 13 runs touch ground before 33 s, up to 0.23 s early |
-| optimization | synthetic_eskf | **0/20** | 17 early contacts, 19 with fallback ticks, **5 diverge** (up to 150 m, 265 m/s) |
+| Method | Navigation | Official pass (L1) | Terminal ok (L2) | Notes |
+|---|---|---|---|---|
+| reference | identity (`A_identity`, seed 0) | 1/1 | 1/1 | 0.54 m, 0.02 m/s |
+| optimization | identity (`A_identity`, seed 0) | 1/1 | 1/1 | 0.38 m, 0.07 m/s |
+| reference | synthetic_eskf (`A_eskf`, seeds 0–19) | 5/20 | 20/20 | 13 runs touch ground before 32.99 s (min 32.772 s, 0.228 s early); worst 1.44 m, 1.91 m/s |
+| optimization | synthetic_eskf (`A_eskf`, seeds 0–19) | **0/20** | 15/20 | 17 early contacts, 19 with fallback ticks, **5 diverge** (up to 150.02 m, 265.19 m/s) |
 
-Navigation over the 20 seeds: position RMSE median 0.54 m, velocity RMSE median 0.076 m/s, end-of-run error median 0.23 m / 0.04 m/s (max 0.56 m / 0.11 m/s).
+Navigation over the 20 seeds (`project3.nav_check --seeds 20 --output results/nav_check`): position RMSE median 0.541 m, velocity RMSE median 0.076 m/s, end-of-run error median 0.234 m / 0.037 m/s (max 0.555 m / 0.114 m/s); 6-state mean NEES 92.2% inside 95% χ²(120)/20 bounds `[4.58, 7.61]`, overall mean 6.05.
 
 ### 3.2 Blocker A: pointing mismatch causes divergence
 
@@ -189,6 +189,16 @@ The code is the specification: [episode.py](starter/episode.py). In short:
 | ZEM/ZEV (Jaehyun) | `tgo_s`, `zem_e_m`, `zem_n_m`, `zem_u_m`, `zev_e_mps`, `zev_n_mps`, `zev_u_mps`, `raw_force_norm_n`, `saturated_min`, `saturated_max`, `saturated_tilt` (0/1) |
 | Optimization (Kwanwoo) | Existing set, plus `raw_force_norm_n` and the three saturation flags |
 
+### 6.5 Integration hardening (adapted 2026-11-30)
+
+Critical review of the initial Plan 1 design identified five high-value gaps that are addressed directly in the integration layer without changing any restricted file:
+
+1. **Direct no-truth-leakage proof (INT-2):** Add an explicit closed-loop test asserting that at every guidance epoch `g_est_r == nav_est_r` and `g_est_v == nav_est_v` (within floating-point tolerance) while `g_est_r != nav_truth_r`, proving guidance never sees hidden truth position/velocity.
+2. **Attitude estimation error logging (INT-6, INT-7):** Because the ESKF attitude estimate drives the 20 ms PD attitude controller, record `nav_att_err_deg` (body-attitude rotation error between `estimate.q_bn` and `truth.q_bn`) in `series.npz`, expose `nav_attitude_rmse_deg` and `nav_attitude_end_deg` in `metrics.py`, and report/plot it in `nav_check.py`.
+3. **Configurable navigation check + INS-only vs. ESKF comparison (INT-6):** Allow `project3.nav_check --case <ID>` (default `A_eskf`, e.g., `C_bias_random` to verify consistency when IMU biases vary across seeds rather than sharing the fixed YAML bias) and `--ins-comparison` to generate the offline INS-only vs. ESKF comparison via `validation.navigation.write_navigation_comparison`.
+4. **Built-in serial repeatability audit (INT-8):** Add `python -m project3.campaign --verify-serial N --name NAME` to deterministically sample `N` completed episodes from an existing campaign, rerun them serially (`workers=1`), and report exact trajectory agreement plus any L1/L2/L4 flips — guarding against wall-clock non-determinism (such as `c42631f`).
+5. **Self-activating ZEM/ZEV contract test (INT-9):** Add a contract test that verifies `not_implemented` handling today and automatically runs full INT-1/INT-2/INT-8 parity checks as soon as `project3/zem_zev.py` is implemented.
+
 ## 7. Work order
 
 The detailed cards are in [starter/README.md §5](starter/README.md#5-task-cards).
@@ -206,13 +216,13 @@ Navigation notes for T4: 6-state consistency comes from the covariance captured 
 
 ## 8. Acceptance checklist
 
-- [ ] One argument switches the guidance law; the specs of a pair differ only in `method`.
-- [ ] No truth value reaches guidance, control or the filter except the declared ideal mass.
-- [ ] Truth, sensor and initial perturbations each have a test showing they act, and that the onboard side does not know.
-- [ ] Failed, crashed and unimplemented runs are recorded.
-- [ ] Same spec and seed give an identical trajectory, checked by a serial rerun.
-- [ ] ZEM/ZEV runs through the same path with no integration change.
-- [ ] [CODE.md](CODE.md) lists the new files and commands.
+- [x] One argument switches the guidance law; the specs of a pair differ only in `method`.
+- [x] No truth value reaches guidance, control or the filter except the declared ideal mass.
+- [x] Truth, sensor and initial perturbations each have a test showing they act, and that the onboard side does not know.
+- [x] Failed, crashed and unimplemented runs are recorded.
+- [x] Same spec and seed give an identical trajectory, checked by a serial rerun.
+- [x] ZEM/ZEV runs through the same path with no integration change (currently recorded as `not_implemented` until `zem_zev.py` is implemented).
+- [x] [CODE.md](CODE.md) lists the new files and commands.
 
 ## 9. Usage
 
