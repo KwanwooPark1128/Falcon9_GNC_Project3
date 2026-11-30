@@ -19,6 +19,12 @@
 | project3/team4_adapter.py | Solve cadence, command cache, diagnostics and continuous native pointing |
 | project3/team4_config.py | Shared parameters applied to the native pipeline |
 | project3/native.py | One method-selecting native runner and output writer |
+| project3/episode.py | Separate truth/sensor/filter/onboard runner (`EpisodeSpec`, `run_episode`, `write_episode`) |
+| project3/cases.py, config/scenarios.json | 140 scenario definitions and reproducible paired seed expansion |
+| project3/metrics.py | Per-episode metric extraction (L1–L4, constraints, commands, solver, nav) and Wilson CI |
+| project3/campaign.py | Paired, resumable subprocess campaign runner (`--list`, `--smoke`, `--all`, `--final`) |
+| project3/analysis.py | Campaign aggregation (`episodes.csv`, `summary_by_case.json`, `comparison.md`) |
+| project3/nav_check.py | Multi-seed ESKF accuracy, 3σ coverage and 6-state NEES consistency check |
 | project3/evaluation.py | Contact/path/runtime scoring and separate fixed-epoch comparison |
 | project3/generate_reference.py | Offline feasible integration fixture using the actual zero-order hold |
 | project3/reference_guidance.py | Diagnostic follower; not online optimization or ZEM/ZEV |
@@ -112,6 +118,19 @@ python -m project3.plot_reference
 A continuous collocation solution is only a seed. Final reference controls are refined against 0.1 s held commands and independently replayed at 0.01 and 0.005 s. No new outputs replace accepted artifacts if either replay fails. Saved references can warm-start regeneration but never bypass validation.
 
 The integration fixture reserves 5% of the common force span and uses a 25° planning cone to leave tracking authority. Those reserves are not restrictions on either submitted guidance law and do not claim fuel optimality over the full common constraint set.
+
+## Integration, campaigns, analysis and navigation check
+
+```console
+python -m project3.campaign --list
+python -m project3.campaign --name smoke --smoke --methods reference optimization --workers 2
+python -m project3.campaign --name smoke --verify-serial 3
+python -m project3.analysis results/campaigns/smoke
+python -m project3.nav_check --seeds 20 --ins-comparison --output results/nav_check
+python -m project3.nav_check --case C_bias_random --seeds 20 --output results/nav_check_bias
+```
+
+`project3.campaign` runs each episode in an isolated child process with `OMP_NUM_THREADS=1` and `OPENBLAS_NUM_THREADS=1`, supports resumable runs, records crashes as `runtime_error`, audits repeatability with `--verify-serial N`, and enforces clean git state with `--final`. `project3.analysis` aggregates completed and failed runs into `episodes.csv`, `summary_by_case.json`, and `comparison.md` (paired exact McNemar test and seeded bootstrap 95% CIs). `project3.nav_check` evaluates closed-loop ESKF position, velocity, and attitude accuracy, 3σ bounds, 6-state NEES consistency across seeds, and optional offline INS-only vs. ESKF comparison (`--ins-comparison`).
 
 
 ## 3D flight replay
