@@ -1,0 +1,9 @@
+{
+  "coverage_factor": 3.0,
+  "radar_aiding_duration_s": 10.0,
+  "covariance_envelope_window_s": 1.0,
+  "accel_bias_prior_sigma_mps2": 0.1,
+  "height_sigma_rounding_m": 0.01,
+  "speed_sigma_rounding_mps": 0.01,
+  "time_rounding_s": 0.1
+}

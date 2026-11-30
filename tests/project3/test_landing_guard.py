@@ -87,6 +87,7 @@ def test_observation_window_does_not_retime_the_problem():
 
 def test_fixed_coast_remains_a_timing_failure_and_requires_real_shutdown():
     config = load_config()
+    config["evaluation"]["terminal_time_tolerance_s"] = 0.01
     initial = make_problem(config).initial_estimate
     config["time"]["commanded_cutoff_time_s"] = 32.9
     rows = [

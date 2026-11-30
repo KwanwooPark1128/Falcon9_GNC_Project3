@@ -48,7 +48,7 @@ Guidance runs every 0.1 s with zero-order-held force. Control runs every 0.02 s,
 
 ![Offline held-force feasibility check](artifacts/project3/reference_check.png)
 
-The [offline summary](artifacts/project3/reference_summary.json) verifies the held-force problem. The [native reference snapshot](artifacts/project3/native_reference_summary.json) records the original fixed-time fixture. Current scoring requires actual soft contact, position/speed/pose/path limits and the full guidance deadline. Fixed mode additionally requires contact at 33 ± 0.01 s; optimized mode requires an executed engine cutoff followed by contact. Historical fixed-time artifacts do not describe optimized-mode performance.
+The [offline summary](artifacts/project3/reference_summary.json) verifies the held-force problem. The [native reference snapshot](artifacts/project3/native_reference_summary.json) records the original fixed-time fixture. Current scoring requires actual soft contact, position/speed/pose/path limits and the full guidance deadline. Fixed mode additionally requires contact at 33 ± 0.6 s; the [contact-time budget](docs/project3/CONTACT_TIMING.md) derives this project criterion from sensor uncertainty, terminal deceleration and existing clocks. Optimized mode requires an executed engine cutoff followed by contact. Historical fixed-time artifacts retain their original criteria.
 
 The reference follower and its interior test trajectory are integration fixtures, not either submitted guidance law. No completed optimization/ZEM-ZEV comparison is claimed.
 

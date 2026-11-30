@@ -106,7 +106,8 @@ def test_native_fixed_case_keeps_contact_and_strict_epoch_scoring():
     _, score, _, records, _ = run_native("optimization", "identity")
     assert score["reference_terminal_time_s"] == 33
     assert score["contact_quality_passed"], score["native_contact"]
-    epoch_ok = abs(score["terminal_time_s"] - 33) <= 0.01
+    tolerance = load_config()["evaluation"]["terminal_time_tolerance_s"]
+    epoch_ok = abs(score["terminal_time_s"] - 33) <= tolerance
     assert score["checks"]["fixed_terminal_epoch"] == epoch_ok
     assert score["passed"] == all(score["checks"].values())
     assert all(

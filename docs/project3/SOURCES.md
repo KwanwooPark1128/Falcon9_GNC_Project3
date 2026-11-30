@@ -16,7 +16,10 @@ The [problem definition](PROBLEM.md) separates source data, derived quantities a
 | [7] KARI2021 | [Kim and Ryu, SpaceX Falcon 9 Flight-Data Analysis, JKSAS 49(12), 997–1010 (2021)](https://journal2.ksas.or.kr/UPFILE/PUBLICATION_FILE/J2021049/491205.pdf), §2.3.5, pp.1007–1008, Fig.22; DOI 10.5139/JKSAS.2021.49.12.997 | Cross-mission ignition range as a plausibility check |
 | [8] IERS_CONSTANTS | [IERS EOP Centre, Useful Constants](https://hpiers.obspm.fr/eop-pc/models/constants.html), Gravitational constants, geocentric constant GM | μ = 3.986004418 × 10¹⁴ m³/s² |
 | TEAM4 | [RLV-Sim-2026](https://github.com/tiel2/RLV-Sim-2026/tree/30fa6c4696d9e8093e4029ada0976e01e1ce546e), retained simulator foundation | Native plant, attitude controller, sensor/ESKF architecture, 6,371,000 m spherical gravity radius, 200 kg initial RCS reserve and reference-follower tracking gains |
-| Method reading | [Blackmore, Autonomous Precision Landing of Space Rockets, Frontiers of Engineering (2017), pp.33–42](https://www.nationalacademies.org/read/23659/chapter/10) | Optimization background; no numerical vehicle condition or fixed time is taken from it |
+| [9] BLACKMORE2017 | [Blackmore, Autonomous Precision Landing of Space Rockets, Frontiers of Engineering (2017), pp.33–42](https://www.nationalacademies.org/read/23659/chapter/10), “Small Margin for Error” and “Recent Advances” | Vertical landing sensitivity and uncertainty context; no numerical contact-time tolerance is taken from it |
+| [10] NIST_UNCERTAINTY | [NIST, Expanded uncertainty and coverage factors](https://physics.nist.gov/cuu/Uncertainty/coverage.html) | U = ku and coverage-factor interpretation; k = 3 and the nonlinear engineering timing budget are project choices |
+
+The ±0.6 s contact window is a project criterion derived in [CONTACT_TIMING.md](CONTACT_TIMING.md), not a numerical requirement from either source. [contact_timing.py](../../project3/contact_timing.py) reproduces it from existing sensor settings, mass/thrust bounds and clocks without reading landing outcomes.
 
 ## What is measured, calculated or chosen
 

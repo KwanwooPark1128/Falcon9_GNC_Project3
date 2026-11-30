@@ -1,5 +1,7 @@
 # Plan 1: Simulator and navigation integration
 
+Historical diagnosis: references below to the former ±0.01 s rule describe earlier experiments. The current common window is defined in [CONTACT_TIMING.md](CONTACT_TIMING.md).
+
 Matchplan for Team B, Project 3. Owners: Anand and Philipp ([DEVELOPMENT.md](DEVELOPMENT.md)).
 Rubric item: *Simulator / navigation integration* (10%). It also carries the evidence for [Plan 2](PLAN_2_VERIFICATION.md) (15%).
 The integration code and both guidance laws are installed. Start with [HANDOFF.md](HANDOFF.md) for current commands and [DEVELOPMENT.md](DEVELOPMENT.md) for resolved decisions. The measurements and task cards below retain their original commit context; the starter directory is historical scaffolding.

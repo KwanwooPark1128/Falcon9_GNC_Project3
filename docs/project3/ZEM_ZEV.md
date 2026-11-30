@@ -45,7 +45,7 @@ Here aᵣ is the reference velocity increment divided by the upcoming command-ho
 
 The shared force limiter adds vertical thrust to satisfy the positive engine floor and cone before limiting maximum magnitude. A small lateral correction therefore remains small when vertical feedback requests subminimum thrust. The adapter still applies the shared 2°/s pointing-reference limit.
 
-Both fixed-time laws use [landing_guard.py](../../project3/landing_guard.py). In the final second, an estimate-only guard can stop the engine irreversibly if another command hold risks ascent and the predicted coast contact meets the existing speed/pose limits. Its energy check includes two posterior standard deviations; settings are project design choices, not a safety certificate. Otherwise shutdown occurs at 33 s. The simulator observes at most 1 s beyond that target to detect actual contact. The 33 s target and ±0.01 s contact test are unchanged; late contact still fails.
+Both fixed-time laws use [landing_guard.py](../../project3/landing_guard.py). In the final second, an estimate-only guard can stop the engine irreversibly if another command hold risks ascent and the predicted coast contact meets the existing speed/pose limits. Its energy check includes two posterior standard deviations; settings are project design choices, not a safety certificate. Otherwise shutdown occurs at 33 s. The simulator observes at most 1 s beyond that target to detect actual contact. The 33 s target is unchanged; contact outside the [budgeted ±0.6 s window](CONTACT_TIMING.md) fails.
 
 Diagnostics retain the original terminal ZEM/ZEV, raw force and acceleration, saturation flags and settings hash. `tracking_horizon_s` identifies the separate horizontal tracking horizon. Raw force diagnostics describe the implemented shaped command.
 
@@ -57,6 +57,6 @@ python -m project3.campaign --name fixed_nominal --cases A_eskf --methods zem_ze
 python -m project3.analysis results/campaigns/fixed_nominal
 ```
 
-Actual contact, position, speed, pose, path limits and every full guidance call below 0.1 s are required. The strict 33 ± 0.01 s contact check is unchanged. Sensor height uncertainty can still cause early or late contact. Recorded shutdown permits zero force only after its cutoff; powered minimum thrust remains positive, and actual shutdown is checked. A targeting-only or unit-test pass is not a successful physical landing. Historical figures in ZEM_ZEV_results use an older controller/scorer and are not current validation.
+Actual contact, position, speed, pose, path limits and every full guidance call below 0.1 s are required. The common contact window is 33 ± 0.6 s, as derived in [CONTACT_TIMING.md](CONTACT_TIMING.md). Sensor height uncertainty can still cause early or late contact. Recorded shutdown permits zero force only after its cutoff; powered minimum thrust remains positive, and actual shutdown is checked. A targeting-only or unit-test pass is not a successful physical landing. Historical figures in ZEM_ZEV_results use an older controller/scorer and are not current validation.
 
 Boundary conditions and provenance: [PROBLEM.md](PROBLEM.md), [SOURCES.md](SOURCES.md).

@@ -1,5 +1,7 @@
 # Plan 2: Verification and robustness analysis
 
+Historical diagnosis: references below to the former ±0.01 s rule describe earlier experiments. The current common window is defined in [CONTACT_TIMING.md](CONTACT_TIMING.md).
+
 Matchplan for Team B, Project 3. Owners: Anand and Philipp ([DEVELOPMENT.md](DEVELOPMENT.md)).
 Rubric item: *Verification & robustness analysis* (15%); it also feeds *Technical reasoning* (10%) and the report.
 The integration and analysis framework is installed. Start with [HANDOFF.md](HANDOFF.md) and the current [scenarios.json](../../project3/config/scenarios.json). Older measurements below retain their stated commit context; the starter directory is historical scaffolding.

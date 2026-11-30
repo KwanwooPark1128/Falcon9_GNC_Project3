@@ -79,7 +79,7 @@
     "guidance_period_s": 0.1,
     "plant_step_s": 0.001,
     "mass_channel": "Ideal auxiliary mass estimate until a mass estimator is implemented.",
-    "force_envelope": "Constant conservative intersection of altitude-dependent physical engine bounds over the corridor; no engine shutdown before the terminal event.",
+    "force_envelope": "Constant conservative intersection of altitude-dependent physical engine bounds over the corridor while powered; zero thrust only after the latched terminal cutoff.",
     "control_period_s": 0.02,
     "navigation_period_s": 0.01,
     "command_hold": "zero_order",
@@ -92,7 +92,8 @@
     "terminal_position_norm_m": 2.0,
     "terminal_speed_mps": 2.0,
     "basis": "Project adoption of Cranfield2025 research thresholds; norm convention is our choice, not a Falcon 9 safety requirement.",
-    "terminal_time_tolerance_s": 0.01
+    "terminal_time_tolerance_s": 0.6,
+    "terminal_time_tolerance_basis": "Project design: nominal IMU/radar covariance budget, 3-sigma reserve, minimum terminal braking acceleration and full guidance/control/navigation/plant periods; reproduce with python -m project3.contact_timing. Not a published Falcon 9 time tolerance."
   },
   "reference_numerics": {
     "control_intervals": 33,
@@ -111,7 +112,9 @@
     "MA2019_MODEL",
     "USSA1976",
     "PROJECT_DESIGN",
-    "IERS_CONSTANTS"
+    "IERS_CONSTANTS",
+    "BLACKMORE2017",
+    "NIST_UNCERTAINTY"
   ],
   "sources": {
     "CRS11_DATA": {
@@ -153,11 +156,20 @@
       "used_for": "Tropospheric pressure/density and standard physical constants."
     },
     "PROJECT_DESIGN": {
-      "used_for": "Planar ground-track embedding in ENU; zero cross-track and wind; constant conservative thrust envelope; 33 s common fixed time; model parameter adoption; source-data-derived state treated as exact nominal model input; numerical resolution and scoring norm. Initial nose direction opposes velocity; zero body rates; 0.02 s control and 0.01 s navigation ticks are common integration settings. Native initial throttle is set to the derived minimum engine setting. Structural dry mass excludes the 200 kg unspent RCS reserve; minimum total mass is 25800 kg. Common gravity uses the same mu/radius as the native plant. Commands are held for 0.1 s; native integration is 0.001 s. Matched native aero uses the declared constant Cd with zero lift/fins; ideal actuator response is the initial integration baseline. The 0.01 s terminal-time tolerance is a numerical scoring choice. The native pointing reference uses continuous minimum rotations and a shared 2 deg/s slew limit. A one-control-period thrust margin is derived from hydrostatic pressure gradient and the initial descent speed. Reference-test force/tilt reserves are only for the integration fixture; both guidance algorithms retain the common full constraints."
+      "used_for": "Planar ground-track embedding in ENU; zero cross-track and wind; constant conservative thrust envelope; 33 s common fixed time; model parameter adoption; source-data-derived state treated as exact nominal model input; numerical resolution and scoring norm. Initial nose direction opposes velocity; zero body rates; 0.02 s control and 0.01 s navigation ticks are common integration settings. Native initial throttle is set to the derived minimum engine setting. Structural dry mass excludes the 200 kg unspent RCS reserve; minimum total mass is 25800 kg. Common gravity uses the same mu/radius as the native plant. Commands are held for 0.1 s; native integration is 0.001 s. Matched native aero uses the declared constant Cd with zero lift/fins; ideal actuator response is the initial integration baseline. The 0.6 s contact-time tolerance follows the documented nominal uncertainty/clock budget; it is a project criterion, not a literature-prescribed Falcon 9 requirement. The native pointing reference uses continuous minimum rotations and a shared 2 deg/s slew limit. A one-control-period thrust margin is derived from hydrostatic pressure gradient and the initial descent speed. Reference-test force/tilt reserves are only for the integration fixture; both guidance algorithms retain the common full constraints."
     },
     "IERS_CONSTANTS": {
       "url": "https://hpiers.obspm.fr/eop-pc/models/constants.html",
       "used_for": "Earth gravitational parameter; spherical 6371000 m reference radius retained from Team 4 as a modelling convention."
+    },
+    "BLACKMORE2017": {
+      "url": "https://www.nationalacademies.org/read/23659/chapter/10",
+      "location": "Small Margin for Error and Recent Advances, pp.35-39",
+      "used_for": "Vertical position/velocity sensitivity and uncertainty-aware landing context; no numerical time tolerance is taken from this chapter."
+    },
+    "NIST_UNCERTAINTY": {
+      "url": "https://physics.nist.gov/cuu/Uncertainty/coverage.html",
+      "used_for": "Expanded uncertainty U = k*u and coverage-factor interpretation. k=3 and the nonlinear local contact-time sensitivity budget are project choices, not a mission-success probability certificate."
     }
   },
   "integration_fixture": {

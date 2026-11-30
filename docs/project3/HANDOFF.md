@@ -11,9 +11,9 @@ Owners: Anand and Philipp jointly own navigation, simulator integration, scenari
 
 Initial conditions, sensor noise, physical limits, the positive powered-thrust floor and the 33 s comparison are unchanged. Guidance receives navigation estimates. Mass remains an explicitly ideal auxiliary channel; scenarios can apply a mass-estimate error without changing truth.
 
-The course brief (p. 5) requires fixed-terminal-time powered-descent optimization in the Baseline; free-final-time optimization is Advanced. It does not prescribe 33 s or require an identical fixed time for both laws. The 33 s comparison and ±0.01 s contact tolerance are project choices.
+The course brief (p. 5) requires fixed-terminal-time powered-descent optimization in the Baseline; free-final-time optimization is Advanced. It does not prescribe 33 s or require an identical fixed time for both laws. The 33 s comparison is a project choice; the ±0.6 s contact tolerance follows the [sensor/clock budget](CONTACT_TIMING.md).
 
-The fixed laws share an estimate-only terminal coast guard. The simulator can observe contact until 34 s while the guidance target stays 33 s. Actual contact outside 33 ± 0.01 s still fails; observation-window completion is not success. The positive engine floor applies while powered, and any recorded cutoff must produce actual engine shutdown.
+The fixed laws share an estimate-only terminal coast guard. The simulator can observe contact until 34 s while the guidance target stays 33 s. Actual contact outside 33 ± 0.6 s fails; observation-window completion is not success. The positive engine floor applies while powered, and any recorded cutoff must produce actual engine shutdown.
 
 ## Start
 

@@ -36,7 +36,7 @@ The nearest raw webcast-derived sample is 428.995 s, 4.7 km and 319.722 m/s. The
 
 | Quantity | Common value | Origin |
 |---|---|---|
-| Engines | One, powered throughout 0 ≤ t < 33 s | Comparison assumption |
+| Engines | One continuous burn followed by latched terminal cutoff | Shared terminal guard; planned target remains 33 s |
 | Sea-level effective thrust | 481.742–845.162 kN | SpaceX 2025 M1D 108,300–190,000 lbf [2] |
 | Conservative effective-force envelope | 511.903–845.162 kN | Intersection of physical bounds over 0–4739 m |
 | Requested-force floor | Physical envelope floor + 47 N | Derived control-hold pressure margin; see below |
@@ -49,8 +49,8 @@ The nearest raw webcast-derived sample is 428.995 s, 4.7 km and 319.722 m/s. The
 | Guidance / control / navigation / plant steps | 0.1 / 0.02 / 0.01 / 0.001 s | Project integration settings |
 | Force command | Zero-order hold between guidance ticks | Project integration setting |
 | Native pointing-reference slew | 2 deg/s, continuous minimum rotations | Common controller design; not a Falcon 9 specification |
-| Position / speed score at 33 s | ‖r(33)‖ ≤ 2 m; ‖v(33)‖ ≤ 2 m/s | Thresholds from [4]; norm convention is ours |
-| Terminal epoch tolerance | 0.01 s | Numerical scoring choice |
+| Position / speed score at actual contact t꜀ | ‖r(t꜀)‖ ≤ 2 m; ‖v(t꜀)‖ ≤ 2 m/s | Thresholds from [4]; norm/contact convention is ours |
+| Contact epoch tolerance around 33 s | ±0.6 s | Derived project sensor/clock budget; [derivation and sources](CONTACT_TIMING.md) |
 
 The model combines current public engine capability with adopted research parameters and reconstructed flight geometry. These sources do not establish the historical CRS-11 engine envelope or reproduce a single published vehicle model.
 
@@ -84,7 +84,7 @@ The fixture reserves 5% of the common force span and uses a 25° planning cone, 
 
 Offline/candidate numerical acceptance uses 0.05 m position, 0.02 m/s speed, 1 N force and 0.01 m ground tolerances. A 0.02 m/s numerical allowance is used for monotonic descent. Native performance scoring uses the separate 2 m / 2 m/s thresholds and fixed-epoch test. Signed residuals are retained; ground misses are not clamped.
 
-Overall success in the fixed comparison requires both fixed-time targeting and actual safe contact. Reaching the terminal tolerance above ground does not prove physical touchdown. Early native contact does not satisfy the common fixed-epoch comparison. The inherited Team 4 contact thresholds (sink ≤ 2 m/s, horizontal speed ≤ 1 m/s, tilt ≤ 5°, angular rate ≤ 0.1 rad/s) are unchanged project assumptions in src/sim/contact.py, not certified Falcon 9 limits.
+Overall success in the fixed comparison requires actual safe contact within 33 ± 0.6 s. The optimizer's planned target remains exactly 33 s; reaching a target tolerance above ground does not prove physical touchdown. Contact outside the common window fails. The inherited Team 4 contact thresholds (sink ≤ 2 m/s, horizontal speed ≤ 1 m/s, tilt ≤ 5°, angular rate ≤ 0.1 rad/s) are unchanged project assumptions in src/sim/contact.py, not certified Falcon 9 limits.
 
 ## Optional optimized-time policy
 
@@ -94,6 +94,6 @@ Before flight, the optimizer searches duration along with the nonlinear powered 
 
 The powered-phase target is zero velocity at height H = ¼vₗᵢₘ²/(2g) ≈ 0.050915 m, using the inherited vₗᵢₘ = 2 m/s contact limit and shared surface gravity. The factor ¼ is an explicit controller design reserve. It does not change the ground-contact target. Terminal shooting adjusts braking and checks a conservative coast-energy estimate using navigation uncertainty before scheduling cutoff. After cutoff, F = 0 and main-engine mass flow is zero; the positive thrust floor applies whenever the engine is on.
 
-Optimized-mode success requires actual soft contact, the same position/speed/pose/path/mass limits, an executed cutoff and each full guidance call within 0.1 s. Contact is observed for at most 1 s after cutoff; this is a simulation observation choice. The fixed 33 ± 0.01 s comparison is retained as a separate result and cannot be satisfied by substituting the cutoff time. See [OPTIMIZATION.md](OPTIMIZATION.md) for the algorithm and commands.
+Optimized-mode success requires actual soft contact, the same position/speed/pose/path/mass limits, an executed cutoff and each full guidance call within 0.1 s. Contact is observed for at most 1 s after cutoff; this is a simulation observation choice. The fixed 33 ± 0.6 s comparison is retained as a separate result and cannot be satisfied by substituting the cutoff time. See [OPTIMIZATION.md](OPTIMIZATION.md) for the algorithm and commands.
 
 See [offline evidence](../../artifacts/project3/reference_summary.json), [native fixture snapshot](../../artifacts/project3/native_reference_summary.json), [interface](INTERFACES.md) and [sources](SOURCES.md).
