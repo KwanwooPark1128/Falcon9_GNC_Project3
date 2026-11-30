@@ -1,12 +1,14 @@
-# ZEM/ZEV results
+# Original ZEM/ZEV targeting results
 
-**Verdict:** the ZEM/ZEV law lands the vehicle. It passes the official score with ideal (identity) navigation. With Team 4's ESKF navigation, all 20 seeds end within 2 m and 19 within 2 m/s. 10/20 pass the official score; most failures touch the ground 0.01–0.14 s before the 33 s epoch.
+These figures and tables are preserved from the original branch at `4136ef2`, using the older targeting-only scorer. They do not establish physical-landing success under the current contact/pose criteria. The identity summary below has `first_contact_time_s: null` and ends 0.00749 m above ground. Use [the integration handoff](../docs/project3/HANDOFF.md) to produce current results.
+
+Under that legacy score, identity passed and 10/20 synthetic-navigation runs passed. All 20 ended within 2 m and 19 within 2 m/s.
 
 Design, settings and limits: [docs/project3/ZEM_ZEV.md](../docs/project3/ZEM_ZEV.md). Code: [project3/zem_zev.py](../project3/zem_zev.py).
 
 ## At a glance
 
-| Run | Official pass | Position error | Speed error | Max actual tilt (limit 30°) | Fuel |
+| Run | Legacy targeting pass | Position error | Speed error | Max actual tilt (limit 30°) | Fuel |
 |---|---|---|---|---|---|
 | Native, identity navigation | Yes | 0.05 m | 0.47 m/s | 29.38° | 6,677 kg |
 | Native, synthetic_eskf, seeds 0–19 | 10/20 | 0.16–1.61 m (all < 2 m) | 0.40–2.30 m/s (19 < 2 m/s) | 28.57–29.77° | 6,647–6,681 kg |

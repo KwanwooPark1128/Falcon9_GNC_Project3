@@ -24,6 +24,8 @@ def compose_native_config(
 
     from .time_selection import resolve_case
 
+    if time_policy == "optimized" and method != "optimization":
+        raise ValueError("Optimized-time policy is supported only by optimization guidance")
     config_path = resolve_case(config_path, time_policy)
     common = load_config(config_path)
     navigation = navigation or common["comparison"]["navigation_model"]
@@ -49,17 +51,27 @@ def compose_native_config(
 def run_native(
     method="reference", navigation=None, seed=0, config_path=DEFAULT_CONFIG, time_policy="fixed"
 ):
-    from core.frames import dcm_from_quat
     from sim.run import run_configured
 
-    from .evaluation import evaluate_episode
-    from .frames import ned_to_enu
     from .time_selection import resolve_case
 
+    if time_policy == "optimized" and method != "optimization":
+        raise ValueError("Optimized-time policy is supported only by optimization guidance")
     config_path = resolve_case(config_path, time_policy)
     config = load_config(config_path)
     cfg = compose_native_config(method, navigation, seed, config_path, time_policy)
     bundle, result = run_configured(cfg)
+    score, rows, records = score_native_result(config, cfg, bundle, result, method, seed)
+    return cfg, score, rows, records, result
+
+
+def score_native_result(config, cfg, bundle, result, method, seed):
+    """One scoring path for standalone runs and truth/sensor/filter campaigns."""
+    from core.frames import dcm_from_quat
+
+    from .evaluation import evaluate_episode
+    from .frames import ned_to_enu
+
     rows = []
     for i, time in enumerate(result.t):
         actual_ned = dcm_from_quat(result.q_bn[i]) @ result.aux["per_tick"][i]["T_body"]
@@ -141,7 +153,7 @@ def run_native(
         score["optimization_solves"] = max(
             row["diagnostics"].get("solve_count", 0) for row in records
         )
-    return cfg, score, rows, records, result
+    return score, rows, records
 
 
 def main():

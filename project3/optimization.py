@@ -2,6 +2,7 @@
 
 import json
 from dataclasses import replace
+from math import hypot, radians, sqrt, tan
 from pathlib import Path
 from time import perf_counter
 
@@ -42,7 +43,7 @@ class OptimizationGuidance:
             powered_case, self.settings, self.problem.initial_estimate, self._seed()
         )
         planner = RealtimePlanner(powered_case, self.settings)
-        accepted_plan = planner.solve(self.problem.initial_estimate, initial_plan)
+        accepted_plan = planner.prepare(self.problem.initial_estimate, initial_plan)
         self.plan, self.planner = accepted_plan, planner
         if self.config["time"].get("policy") == "optimized":
             from .terminal import TerminalShooting
@@ -125,6 +126,16 @@ class OptimizationGuidance:
         force = bounded_force(
             requested, self.problem, maximum_tilt_deg=self.settings["tracking_tilt_deg"]
         )
+        raw_magnitude = sqrt(sum(value * value for value in requested))
+        maximum_horizontal = max(requested[2], 0) * tan(radians(self.settings["tracking_tilt_deg"]))
+        limits = {
+            "raw_force_norm_n": raw_magnitude,
+            "saturated_min": float(raw_magnitude < self.problem.command_thrust_min_n),
+            "saturated_max": float(raw_magnitude > self.problem.thrust_max_n),
+            "saturated_tilt": float(
+                requested[2] <= 0 or hypot(*requested[:2]) > maximum_horizontal
+            ),
+        }
         terminal_diagnostics = {}
         cutoff_time = None
         if (
@@ -151,6 +162,7 @@ class OptimizationGuidance:
                 "settings_sha256": self.settings_sha256,
                 "plan_epoch_s": float(self.plan.times[0]),
                 "failure": self.failure or "",
+                **limits,
                 **terminal_diagnostics,
             },
             cutoff_time_s=cutoff_time,

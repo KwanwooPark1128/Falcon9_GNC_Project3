@@ -25,21 +25,33 @@ def baseline():
     return run(seed=3)
 
 
-@pytest.mark.parametrize("method", ["reference", "optimization"])
+@pytest.mark.parametrize("method", ["reference", "optimization", "zem_zev"])
 @pytest.mark.parametrize("navigation", ["identity", "synthetic_eskf"])
 def test_default_spec_reproduces_run_native(method, navigation):
     _, score, _, _, result = run_native(method, navigation, 3)
     out = run_episode(EpisodeSpec(method, navigation, 3))
-    if not np.array_equal(out.result.r_ned, result.r_ned):
-        for _ in range(3):
-            if not np.array_equal(run_native(method, navigation, 3)[4].r_ned, result.r_ned):
-                pytest.skip("run_native itself is not repeatable on this base: tell a human")
-    assert np.array_equal(out.result.r_ned, result.r_ned)
-    assert np.array_equal(out.result.v_ned, result.v_ned)
+    assert out.outcome == "completed", out.error
+    if method == "optimization":
+        from project3.problem import load_config
+
+        limits = load_config()["reference_numerics"]
+        assert (
+            np.linalg.norm(out.result.r_ned - result.r_ned, axis=1).max()
+            <= limits["terminal_position_tolerance_m"]
+        )
+        assert (
+            np.linalg.norm(out.result.v_ned - result.v_ned, axis=1).max()
+            <= limits["terminal_velocity_tolerance_mps"]
+        )
+    else:
+        np.testing.assert_array_equal(out.result.r_ned, result.r_ned)
+        np.testing.assert_array_equal(out.result.v_ned, result.v_ned)
     # Every check must agree; only the wall-clock deadline may differ between two runs.
     deadline = "guidance_deadline"
     assert {**out.score["checks"], deadline: 0} == {**score["checks"], deadline: 0}
-    assert out.score["terminal_position_error_m"] == score["terminal_position_error_m"]
+    assert out.score["terminal_position_error_m"] == pytest.approx(
+        score["terminal_position_error_m"], abs=0.05 if method == "optimization" else 0
+    )
 
 
 def test_truth_change_is_not_known_onboard(baseline):
@@ -76,8 +88,14 @@ def test_mass_estimate_scale_and_paired_sensor_noise():
     np.testing.assert_allclose(noise[0][:100], noise[1][:100], atol=1e-12)
 
 
-def test_failures_are_classified_and_saved(tmp_path):
-    out = run_episode(EpisodeSpec("zem_zev"))
+def test_unimplemented_law_is_classified_and_saved(tmp_path, monkeypatch):
+    from project3.zem_zev import ZEMZEVGuidance
+
+    def unfinished(self, estimate):
+        raise NotImplementedError("Injected unfinished law")
+
+    monkeypatch.setattr(ZEMZEVGuidance, "update", unfinished)
+    out = run_episode(EpisodeSpec("zem_zev"), t_max=0.2)
     assert out.outcome == "not_implemented", out.error
     write_episode(out, tmp_path)
     row = episode_row(tmp_path)
@@ -175,14 +193,9 @@ def test_attitude_estimation_error_logged(tmp_path):
 
 
 def test_zem_zev_contract_self_activating(tmp_path):
-    """Verifies not_implemented today; auto-checks INT-1/INT-2/INT-8 once zem_zev.py lands."""
+    """ZEM/ZEV is implemented: exercise navigation input and repeatability."""
     spec = EpisodeSpec("zem_zev", "synthetic_eskf", 0, case_id="A_eskf")
     out1 = run_episode(spec, t_max=1.0)
-    if out1.outcome == "not_implemented":
-        write_episode(out1, tmp_path / "ni")
-        row = episode_row(tmp_path / "ni")
-        assert row["outcome"] == "not_implemented"
-        return
     assert out1.outcome == "completed", out1.error
     out2 = run_episode(spec, t_max=1.0)
     assert np.array_equal(out1.result.r_ned, out2.result.r_ned)

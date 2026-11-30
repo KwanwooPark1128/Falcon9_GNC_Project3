@@ -26,7 +26,15 @@ from pathlib import Path
 
 from .cases import SCENARIOS, expand, load_cases
 from .cases import seeds as case_seeds
-from .episode import METHODS, ROOT, EpisodeSpec, _finite, _git
+from .episode import (
+    METHODS,
+    ROOT,
+    EpisodeSpec,
+    _finite,
+    _git,
+    guidance_settings_hashes,
+    implementation_digest,
+)
 from .problem import data_digest, load_config
 
 DEFAULT_OUTPUT_ROOT = ROOT / "results" / "campaigns"
@@ -79,11 +87,11 @@ def default_methods(scenarios_path: Path = SCENARIOS) -> list[str]:
 
 
 def current_hashes() -> dict[str, str | None]:
-    settings = ROOT / "project3" / "config" / "optimization.json"
     return {
         "git_commit": _git("rev-parse", "HEAD"),
         "config_sha256": data_digest(load_config()),
-        "optimization_settings_sha256": data_digest(json.loads(settings.read_text("utf-8"))),
+        "implementation_sha256": implementation_digest(),
+        **guidance_settings_hashes(),
     }
 
 
@@ -108,7 +116,13 @@ def should_skip_episode(
         return False
     if manifest.get("spec") != _spec_as_json_dict(spec):
         return False
-    for key in ("git_commit", "config_sha256", "optimization_settings_sha256"):
+    for key in (
+        "git_commit",
+        "config_sha256",
+        "implementation_sha256",
+        "optimization_settings_sha256",
+        "zem_zev_settings_sha256",
+    ):
         if manifest.get(key) != hashes.get(key):
             return False
     if manifest.get("outcome") == "completed" and not (directory / "series.npz").exists():
@@ -134,7 +148,9 @@ def write_crash_record(
         "git_commit": hashes["git_commit"],
         "git_dirty": bool(_git("status", "--porcelain", "--untracked-files=no")),
         "config_sha256": hashes["config_sha256"],
+        "implementation_sha256": hashes["implementation_sha256"],
         "optimization_settings_sha256": hashes["optimization_settings_sha256"],
+        "zem_zev_settings_sha256": hashes["zem_zev_settings_sha256"],
         "python": platform.python_version(),
         "platform": platform.platform(),
         "processor": platform.processor(),
@@ -172,9 +188,12 @@ def select_tasks(
     smoke: bool = False,
     run_all: bool = False,
     seed_range: tuple[int, int] | None = None,
+    time_policy: str = "fixed",
 ) -> list[tuple[str, str, int, EpisodeSpec]]:
     """Build ordered list of (case_id, method, seed, EpisodeSpec) tasks."""
     selectors = sum(bool(x) for x in (case_ids, groups, smoke, run_all))
+    if len(methods) != len(set(methods)):
+        raise ValueError("Guidance methods must be unique")
     if selectors == 0:
         raise ValueError("Specify at least one of --cases, --groups, --smoke, or --all")
     if smoke and (case_ids or groups or run_all):
@@ -229,7 +248,9 @@ def select_tasks(
     for case, s_list in selected:
         for method in methods:
             for seed in s_list:
-                tasks.append((case["id"], method, seed, expand(case, method, seed)))
+                tasks.append(
+                    (case["id"], method, seed, expand(case, method, seed, time_policy=time_policy))
+                )
     return tasks
 
 
@@ -322,11 +343,22 @@ def run_campaign(
 ) -> dict:
     """Execute or resume a campaign and write campaign.json."""
     max_workers = physical_cpu_count()
+    if not tasks:
+        raise ValueError("Campaign needs at least one episode")
     if workers < 1 or workers > max_workers:
         raise ValueError(f"--workers must be between 1 and {max_workers} (physical cores)")
+    if final and workers != 1:
+        raise ValueError("--final requires --workers 1 for guidance deadline measurements")
+    policies = {spec.time_policy for _, _, _, spec in tasks}
+    if len(policies) != 1:
+        raise ValueError("Use a separate campaign for each time policy")
 
     campaign_dir = Path(output_root) / name
     campaign_dir.mkdir(parents=True, exist_ok=True)
+    for path in campaign_dir.rglob("manifest.json"):
+        previous = json.loads(path.read_text("utf-8"))["spec"].get("time_policy", "fixed")
+        if previous not in policies:
+            raise ValueError("Campaign already contains another time policy; choose a new name")
     hashes = current_hashes()
     created_utc = datetime.now(timezone.utc).isoformat()
     t0 = time.monotonic()
@@ -389,7 +421,10 @@ def run_campaign(
         "git_commit": hashes["git_commit"],
         "git_dirty": bool(_git("status", "--porcelain", "--untracked-files=no")),
         "config_sha256": hashes["config_sha256"],
+        "implementation_sha256": hashes["implementation_sha256"],
         "optimization_settings_sha256": hashes["optimization_settings_sha256"],
+        "zem_zev_settings_sha256": hashes["zem_zev_settings_sha256"],
+        "time_policy": next(iter(policies)),
         "workers": workers,
         "final": final,
         "full_logs": full_logs,
@@ -440,7 +475,11 @@ def verify_repeatability(
 
     results: list[dict] = []
     exact_matches = 0
+    numerical_matches = 0
     level_flips = 0
+    common = load_config()
+    position_tolerance = common["reference_numerics"]["terminal_position_tolerance_m"]
+    velocity_tolerance = common["reference_numerics"]["terminal_velocity_tolerance_mps"]
     with tempfile.TemporaryDirectory(prefix="p3_repeat_") as tmp:
         tmp_root = Path(tmp)
         for idx, ep_dir in enumerate(chosen):
@@ -454,21 +493,33 @@ def verify_repeatability(
             rerun_row = episode_row(rerun_dir)
 
             max_pos_diff_m = None
+            max_velocity_diff_mps = None
             exact = False
+            numerical_match = False
             if outcome == "completed":
-                orig_s = np.load(ep_dir / "series.npz")
-                rerun_s = np.load(rerun_dir / "series.npz")
-                if orig_s["r"].shape == rerun_s["r"].shape:
-                    max_pos_diff_m = float(
-                        np.max(np.linalg.norm(orig_s["r"] - rerun_s["r"], axis=1))
-                    )
-                    exact = bool(
-                        np.array_equal(orig_s["t"], rerun_s["t"])
-                        and np.array_equal(orig_s["r"], rerun_s["r"])
-                        and np.array_equal(orig_s["v"], rerun_s["v"])
-                    )
-                else:
-                    max_pos_diff_m = float("inf")
+                with (
+                    np.load(ep_dir / "series.npz") as orig_s,
+                    np.load(rerun_dir / "series.npz") as rerun_s,
+                ):
+                    if orig_s["r"].shape == rerun_s["r"].shape:
+                        max_pos_diff_m = float(
+                            np.max(np.linalg.norm(orig_s["r"] - rerun_s["r"], axis=1))
+                        )
+                        exact = bool(
+                            np.array_equal(orig_s["t"], rerun_s["t"])
+                            and np.array_equal(orig_s["r"], rerun_s["r"])
+                            and np.array_equal(orig_s["v"], rerun_s["v"])
+                        )
+                        max_velocity_diff_mps = float(
+                            np.linalg.norm(orig_s["v"] - rerun_s["v"], axis=1).max()
+                        )
+                        numerical_match = bool(
+                            np.array_equal(orig_s["t"], rerun_s["t"])
+                            and max_pos_diff_m <= position_tolerance
+                            and max_velocity_diff_mps <= velocity_tolerance
+                        )
+                    else:
+                        max_pos_diff_m = float("inf")
 
             flipped_levels = [
                 lvl
@@ -476,13 +527,13 @@ def verify_repeatability(
                 if orig_row.get(lvl) != rerun_row.get(lvl)
             ]
             flipped = bool(flipped_levels)
-            deadline_only = (
-                flipped_levels == ["official_pass"]
-                and orig_row.get("check_guidance_deadline")
-                != rerun_row.get("check_guidance_deadline")
-            )
+            deadline_only = flipped_levels == ["official_pass"] and orig_row.get(
+                "check_guidance_deadline"
+            ) != rerun_row.get("check_guidance_deadline")
             if exact:
                 exact_matches += 1
+            if numerical_match:
+                numerical_matches += 1
             if flipped:
                 level_flips += 1
             results.append(
@@ -493,6 +544,8 @@ def verify_repeatability(
                     "rerun_outcome": outcome,
                     "exact_trajectory_match": exact,
                     "max_position_diff_m": max_pos_diff_m,
+                    "max_velocity_diff_mps": max_velocity_diff_mps,
+                    "within_numerical_tolerances": numerical_match,
                     "level_flipped": flipped,
                     "flipped_levels": flipped_levels,
                     "deadline_only_flip": deadline_only,
@@ -506,6 +559,10 @@ def verify_repeatability(
         "exact_matches": exact_matches,
         "level_flips": level_flips,
         "all_exact": exact_matches == n,
+        "numerical_matches": numerical_matches,
+        "all_within_numerical_tolerances": numerical_matches == n,
+        "position_tolerance_m": position_tolerance,
+        "velocity_tolerance_mps": velocity_tolerance,
         "episodes": results,
     }
     (campaign_dir / "repeatability_check.json").write_text(
@@ -549,6 +606,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--methods", nargs="+", help="Guidance methods (default from scenarios.json)."
     )
+    parser.add_argument("--time-policy", choices=["fixed", "optimized"], default="fixed")
     parser.add_argument(
         "--seeds", nargs=2, type=int, metavar=("FIRST", "END"), help="Override seed range."
     )
@@ -595,7 +653,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.verify_serial is not None:
         report = verify_repeatability(args.output_root / args.name, args.verify_serial)
         print(json.dumps(_finite(report), indent=2))
-        return 0 if report["level_flips"] == 0 else 1
+        return 0 if report["level_flips"] == 0 and report["all_within_numerical_tolerances"] else 1
 
     if args.final:
         check_final_preconditions(seed_override=args.seeds is not None)
@@ -610,6 +668,7 @@ def main(argv: list[str] | None = None) -> int:
         smoke=args.smoke,
         run_all=args.run_all,
         seed_range=seed_range,
+        time_policy=args.time_policy,
     )
     meta = run_campaign(
         args.name,

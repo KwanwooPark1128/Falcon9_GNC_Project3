@@ -208,7 +208,9 @@ class RealtimePlanner:
         options.verbose = False
         options.max_threads = 1
         options.max_iter = 80
-        options.time_limit = self.settings["qp_time_limit_s"]
+        options.time_limit = (
+            self.settings["qp_time_limit_s"] if deadline is not None else float("inf")
+        )
         if deadline is not None:
             available = deadline - perf_counter() - 0.004
             if available <= 0:
@@ -232,6 +234,13 @@ class RealtimePlanner:
     def solve(self, estimate, seed):
         with self.threadpools.limit(limits=1, user_api="blas"):
             return self._solve(estimate, seed)
+
+    def prepare(self, estimate, seed):
+        """Correct the initial plan before flight, without a flight-time deadline."""
+        with self.threadpools.limit(limits=1, user_api="blas"):
+            plan = self._solve_at_time(estimate, seed, float(seed.times[-1]), deadline=None)
+        plan.diagnostics["planned_terminal_time_s"] = float(plan.times[-1])
+        return plan
 
     def _solve(self, estimate, seed):
         started = perf_counter()
@@ -329,7 +338,7 @@ class RealtimePlanner:
             )
             if metrics["accepted"] and slew_ok and height_ok:
                 break
-            if iteration == 2 or perf_counter() >= deadline - 0.008:
+            if iteration == 2 or (deadline is not None and perf_counter() >= deadline - 0.008):
                 failed = [k for k, v in metrics["checks"].items() if not v]
                 if not slew_ok:
                     failed.append("pointing_slew")

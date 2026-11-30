@@ -69,7 +69,7 @@ def _draw(rule, seed, name):
     raise ValueError(f"Unknown distribution {rule['dist']}")
 
 
-def expand(case, method, seed):
+def expand(case, method, seed, *, time_policy="fixed"):
     """Paired by construction: only `method` differs between two methods."""
     sides = {side: dict(case.get(side, {})) for side in ("truth", "sensor", "filter")}
     values = dict(case.get("initial", {}))
@@ -86,6 +86,7 @@ def expand(case, method, seed):
         navigation=case["navigation"],
         seed=seed,
         case_id=case["id"],
+        time_policy=time_policy,
         truth_overrides=sides["truth"],
         sensor_overrides=sides["sensor"],
         filter_overrides=sides["filter"],

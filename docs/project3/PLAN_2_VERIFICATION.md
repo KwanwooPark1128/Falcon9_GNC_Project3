@@ -2,7 +2,7 @@
 
 Matchplan for Team B, Project 3. Owners: Anand and Philipp ([DEVELOPMENT.md](DEVELOPMENT.md)).
 Rubric item: *Verification & robustness analysis* (15%); it also feeds *Technical reasoning* (10%) and the report.
-Written for people and AI agents. Status on 2026-11-29: nothing is installed in the project yet. Tested starting code and the **agent task list** are in [starter/](starter/README.md).
+The integration and analysis framework is installed. Start with [HANDOFF.md](HANDOFF.md) and the current [scenarios.json](../../project3/config/scenarios.json). Older measurements below retain their stated commit context; the starter directory is historical scaffolding.
 Depends on [Plan 1](PLAN_1_INTEGRATION.md): `EpisodeSpec`, `run_episode`, logging, and decisions D1–D4.
 
 ## 0. How to use this document

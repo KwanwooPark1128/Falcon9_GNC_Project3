@@ -2,7 +2,7 @@
 
 Matchplan for Team B, Project 3. Owners: Anand and Philipp ([DEVELOPMENT.md](DEVELOPMENT.md)).
 Rubric item: *Simulator / navigation integration* (10%). It also carries the evidence for [Plan 2](PLAN_2_VERIFICATION.md) (15%).
-Written for people and AI agents. Status on 2026-11-29: nothing is installed in the project yet. Tested starting code and the **agent task list** are in [starter/](starter/README.md).
+The integration code and both guidance laws are installed. Start with [HANDOFF.md](HANDOFF.md) for current commands and [DEVELOPMENT.md](DEVELOPMENT.md) for resolved decisions. The measurements and task cards below retain their original commit context; the starter directory is historical scaffolding.
 
 ## 0. How to use this document
 

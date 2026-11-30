@@ -46,7 +46,7 @@ def audit() -> dict:
         "common_force_bounds_n": [problem.thrust_min_n, problem.thrust_max_n],
         "reference_model": "3-DOF point mass, drag, variable mass, pressure-corrected engine",
         "guidance_implementations": (
-            "Nonlinear optimization is implemented; ZEM/ZEV is a development entry point"
+            "Nonlinear optimization and fixed-epoch ZEM/ZEV are implemented"
         ),
         "minimum_total_mass_kg": problem.model.minimum_mass_kg,
         "minimum_command_force_n": problem.command_thrust_min_n,

@@ -6,7 +6,7 @@ shared point-mass model; limits are the common force envelope and a tightened co
 """
 
 import json
-from math import hypot, radians, sqrt, tan
+from math import hypot, isfinite, radians, sqrt, tan
 from pathlib import Path
 
 from .contracts import GuidanceCommand
@@ -19,7 +19,12 @@ SETTINGS = Path(__file__).parent / "config" / "zem_zev.json"
 class ZEMZEVGuidance:
     def __init__(self, config: dict | None = None) -> None:
         self.config = config or load_config()
+        if self.config["time"].get("policy") == "optimized":
+            raise ValueError("ZEM/ZEV supports the fixed-time comparison only")
         self.settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
+        minimum = self.settings["minimum_time_to_go_s"]
+        if not isfinite(minimum) or minimum <= 0:
+            raise ValueError("minimum_time_to_go_s must be finite and positive")
         self.settings_sha256 = data_digest(self.settings)
 
     def initialize(self, problem) -> None:
@@ -56,6 +61,14 @@ class ZEMZEVGuidance:
                 "zev_n_mps": zev[1],
                 "zev_u_mps": zev[2],
                 "raw_force_norm_n": sqrt(sum(x * x for x in raw)),
+                **{
+                    f"raw_force_{axis}_n": float(value)
+                    for axis, value in zip("enu", raw, strict=True)
+                },
+                **{
+                    f"raw_acceleration_{axis}_mps2": float(value)
+                    for axis, value in zip("enu", acceleration, strict=True)
+                },
                 **flags,
                 "settings_sha256": self.settings_sha256,
             },

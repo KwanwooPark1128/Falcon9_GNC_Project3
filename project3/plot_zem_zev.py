@@ -138,7 +138,8 @@ def plot_seeds(directory, output):
     figure, axes = plt.subplots(2, 2, figsize=(11, 9), constrained_layout=True)
     circle = np.linspace(0, 2 * np.pi, 200)
     for axis, columns, unit in ((axes[0, 0], (0, 1), "m"), (axes[0, 1], (3, 4), "m/s")):
-        axis.plot(2 * np.cos(circle), 2 * np.sin(circle), color="black", linestyle="--")
+        radius = 2.0 if unit == "m" else 1.0
+        axis.plot(radius * np.cos(circle), radius * np.sin(circle), color="black", linestyle="--")
         for ok, colour, label in ((True, "tab:green", "pass"), (False, "tab:red", "fail")):
             mask = passed == ok
             axis.scatter(
@@ -147,7 +148,7 @@ def plot_seeds(directory, output):
         axis.set(xlabel=f"East [{unit}]", ylabel=f"North [{unit}]", aspect="equal")
         axis.legend()
     axes[0, 0].set_title("Terminal position (2 m circle)")
-    axes[0, 1].set_title("Terminal horizontal velocity (2 m/s circle)")
+    axes[0, 1].set_title("Terminal horizontal velocity (1 m/s contact limit)")
     contact = [(s["first_contact_time_s"] or s["terminal_time_s"]) - 33 for s in summaries]
     axes[1, 0].bar(seeds, contact, color=["tab:green" if p else "tab:red" for p in passed])
     axes[1, 0].axhline(-0.01, color="black", linestyle="--", linewidth=0.8)

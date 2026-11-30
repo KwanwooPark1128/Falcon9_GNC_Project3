@@ -22,6 +22,24 @@ BOOTSTRAP_RESAMPLES = 10_000
 BOOTSTRAP_SEED = 0
 
 
+def _validate_cohort(rows, *, allow_mixed):
+    policies = {row.get("time_policy", "fixed") for row in rows}
+    if len(policies) > 1:
+        raise ValueError("Mixed time policies: analyse fixed and optimized campaigns separately")
+    keys = [(r["case_id"], r["method"], int(r["seed"])) for r in rows]
+    if len(keys) != len(set(keys)):
+        raise ValueError("Duplicate case/method/seed results cannot be paired")
+    for field in (
+        "config_sha256",
+        "implementation_sha256",
+        "optimization_settings_sha256",
+        "zem_zev_settings_sha256",
+    ):
+        values = {r[field] for r in rows if r.get(field)}
+        if len(values) > 1 and not allow_mixed:
+            raise ValueError(f"Mixed {field}; rerun with consistent inputs")
+
+
 def discover_episode_dirs(campaign_dir: Path) -> list[Path]:
     """Find all episode directories containing manifest.json and summary.json."""
     campaign_dir = Path(campaign_dir)
@@ -95,6 +113,7 @@ def _rate_entry(k: int, n: int) -> dict:
 
 def summarize_rows(rows: list[dict], *, allow_mixed: bool = False) -> dict:
     """Build summary_by_case structure from episode rows, checking git commit homogeneity."""
+    _validate_cohort(rows, allow_mixed=allow_mixed)
     commits = sorted({str(r["git_commit"]) for r in rows if r.get("git_commit")})
     if len(commits) > 1 and not allow_mixed:
         raise ValueError(
@@ -115,9 +134,7 @@ def summarize_rows(rows: list[dict], *, allow_mixed: bool = False) -> dict:
             outcomes = Counter(str(r["outcome"]) for r in m_rows)
             ni_count = outcomes.get("not_implemented", 0)
             if ni_count:
-                not_implemented_list.append(
-                    {"case_id": cid, "method": method, "count": ni_count}
-                )
+                not_implemented_list.append({"case_id": cid, "method": method, "count": ni_count})
             evaluated = [r for r in m_rows if r["outcome"] != "not_implemented"]
             completed = [r for r in evaluated if r["outcome"] == "completed"]
             n_eval = len(evaluated)
@@ -148,6 +165,7 @@ def summarize_rows(rows: list[dict], *, allow_mixed: bool = False) -> dict:
 
     return {
         "schema": 1,
+        "time_policy": rows[0].get("time_policy", "fixed") if rows else None,
         "git_commits": commits,
         "mixed_commits": len(commits) > 1,
         "not_implemented": not_implemented_list,
@@ -170,6 +188,7 @@ def compare_paired_rows(
     allow_mixed: bool = False,
 ) -> str:
     """Generate deterministic Markdown paired comparison report."""
+    _validate_cohort(rows, allow_mixed=allow_mixed)
     commits = sorted({str(r["git_commit"]) for r in rows if r.get("git_commit")})
     if len(commits) > 1 and not allow_mixed:
         raise ValueError(
@@ -177,6 +196,8 @@ def compare_paired_rows(
         )
 
     lines = [f"# Paired comparison{f': {campaign_name}' if campaign_name else ''}", ""]
+    if rows:
+        lines.extend([f"Time policy: `{rows[0].get('time_policy', 'fixed')}`.", ""])
     if len(commits) > 1:
         commit_list = ", ".join(f"`{c}`" for c in commits)
         lines.append(f"> **WARNING: Mixed git commits** (`--allow-mixed`): {commit_list}")
@@ -233,6 +254,13 @@ def compare_paired_rows(
             if not common_seeds:
                 continue
             pairs = [(map_a[s], map_b[s]) for s in common_seeds]
+            for a, b in pairs:
+                if (
+                    a.get("pairing_sha256")
+                    and b.get("pairing_sha256")
+                    and a["pairing_sha256"] != b["pairing_sha256"]
+                ):
+                    raise ValueError(f"Unpaired scenario inputs for {cid}: {method_a}, {method_b}")
             p_l1, b1, c1 = mcnemar_pvalue(
                 [bool(a.get("official_pass")) for a, _ in pairs],
                 [bool(b.get("official_pass")) for _, b in pairs],
@@ -320,9 +348,7 @@ def analyse_campaign(campaign_dir: Path, *, allow_mixed: bool = False) -> Path:
     rows.sort(key=lambda r: (str(r["case_id"]), str(r["method"]), int(r["seed"])))
 
     summary = summarize_rows(rows, allow_mixed=allow_mixed)
-    comparison = compare_paired_rows(
-        rows, campaign_name=campaign_dir.name, allow_mixed=allow_mixed
-    )
+    comparison = compare_paired_rows(rows, campaign_name=campaign_dir.name, allow_mixed=allow_mixed)
 
     out_dir = campaign_dir / "analysis"
     out_dir.mkdir(parents=True, exist_ok=True)

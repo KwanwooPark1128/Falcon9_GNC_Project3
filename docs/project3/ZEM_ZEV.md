@@ -2,11 +2,15 @@
 
 Owner: Jaehyun. This file is the single entry point for reviewing, running and testing the ZEM/ZEV law. Figures and per-seed tables: [ZEM_ZEV_results](../../ZEM_ZEV_results/README.md).
 
-## Status
+## Current integration
+
+The law is merged with the shared pointing adapter, strict contact/pose scorer and campaign runner. See [HANDOFF.md](HANDOFF.md) for paired runs. The table below is historical evidence from the older scorer; it must not be interpreted as current physical-landing success. Its identity run ended 0.00749 m above ground with no contact.
+
+## Original targeting-only results
 
 Implemented and checked on top of `main` at `4136ef2` (Windows 11, Python 3.14, MSVC 14.43), 2026-11-30.
 
-| Run | Official pass | Notes |
+| Run | Legacy targeting pass | Notes |
 |---|---|---|
 | Offline 3-DOF, `project3/tests/test_zem_zev.py` | 7/7 tests | Nominal residual below 0.05 m / 0.05 m/s |
 | Native, identity navigation | Pass | 0.05 m, 0.47 m/s, maximum actual tilt 29.38°, fuel 6,677 kg, mean compute 0.19 ms |
@@ -29,16 +33,17 @@ On Windows the native build needs the MSVC environment: run the install from a s
 
 Every 0.1 s guidance tick, from the navigation estimate (r̂, v̂, m̂) only:
 
-```text
-tgo = 33 - t                      (absolute epoch, never reset)
-tau = max(tgo, minimum_time_to_go_s)
-g   = (0, 0, -mu / (R + U)^2)     (shared inverse-square model, current altitude)
-ZEM = r_T - (r̂ + v̂ tau + 0.5 g tau^2)
-ZEV = v_T - (v̂ + g tau)
-a   = 6 ZEM / tau^2 - 2 ZEV / tau
-a_D = -0.5 rho(U) Cd S |v̂| v̂ / m̂  (shared US1976 atmosphere and point-mass drag)
-F   = m̂ (a - a_D)
-```
+τ = max(33 − t, 0.1 s), using the absolute epoch.
+
+g(U) = (0, 0, −μ/(R + U)²).
+
+ZEM = rₜ − (r̂ + v̂τ + ½gτ²), and ZEV = vₜ − (v̂ + gτ).
+
+aₜ = 6 ZEM/τ² − 2 ZEV/τ.
+
+aᴅ = −½ρ(U)CᴅS‖v̂‖v̂/m̂, and F = m̂(aₜ − aᴅ).
+
+rₜ and vₜ are the shared target position and velocity. The drag model uses the shared atmosphere and reference area.
 
 Gravity enters once, through the zero-effort prediction. Drag feedforward is required: without it the nominal 3-DOF case misses by 22.7 m and 31.4 m/s because the law does not know about the roughly 200 kN of initial drag.
 

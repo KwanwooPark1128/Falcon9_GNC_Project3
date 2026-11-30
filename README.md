@@ -7,6 +7,7 @@ Develop **ZEM/ZEV and optimization-based terminal landing guidance** using one s
 | [Problem](docs/project3/PROBLEM.md) | Fixed initial state, 33 s terminal epoch, physics and constraints |
 | [Sources](docs/project3/SOURCES.md) | Public evidence, calculated values, and declared modelling choices |
 | [Development and roles](docs/project3/DEVELOPMENT.md) | Owners, workflow and deliverables |
+| [Integration handoff](docs/project3/HANDOFF.md) | Commands and comparison rules for Anand and Philipp |
 | [Guidance interface](docs/project3/INTERFACES.md) | ENU net force, timing, logging and terminal handling |
 | [Code and development commands](docs/project3/CODE.md) | Native runner, solver conversion and candidate validation |
 
