@@ -85,18 +85,18 @@ Checked on 2026-11-29 (Ubuntu, g++ 15.2, Python 3.14.4; CI uses 3.12): 30 unitte
 
 ## 3. Measured status (read before writing any code)
 
-Measured on commit `d8a238a` (branch `philipp`) with temporary scripts that are **not in the repository**. The last step in §7 reproduces these numbers with the real runner; until then treat them as indicative. Machine: i7-7500U, 4 logical CPUs. Seeds 0–19, paired.
+§3.1 below was reproduced with the campaign runner (`project3.campaign --name baseline_s20`, `project3.analysis`, and `project3.nav_check --seeds 20`) on base commit `4136ef2` (`main`). Machine: i7-7500U, 2 physical cores (4 logical CPUs), `--workers 2`. Seeds 0–19, paired. (§3.2 branch comparisons remain from the earlier probe on `d8a238a` and `c42631f`.)
 
 ### 3.1 Nominal
 
-| Method | Navigation | Official pass | Notes |
-|---|---|---|---|
-| reference | identity | 1/1 | 0.54 m, 0.02 m/s |
-| optimization | identity | 1/1 | 0.38 m, 0.07 m/s; preflight ≈ 6–7 s |
-| reference | synthetic_eskf | 5/20 | 13 runs touch ground before 33 s, up to 0.23 s early |
-| optimization | synthetic_eskf | **0/20** | 17 early contacts, 19 with fallback ticks, **5 diverge** (up to 150 m, 265 m/s) |
+| Method | Navigation | Official pass (L1) | Terminal ok (L2) | Notes |
+|---|---|---|---|---|
+| reference | identity (`A_identity`, seed 0) | 1/1 | 1/1 | 0.54 m, 0.02 m/s |
+| optimization | identity (`A_identity`, seed 0) | 1/1 | 1/1 | 0.38 m, 0.07 m/s |
+| reference | synthetic_eskf (`A_eskf`, seeds 0–19) | 5/20 | 20/20 | 13 runs touch ground before 32.99 s (min 32.772 s, 0.228 s early); worst 1.44 m, 1.91 m/s |
+| optimization | synthetic_eskf (`A_eskf`, seeds 0–19) | **0/20** | 15/20 | 17 early contacts, 19 with fallback ticks, **5 diverge** (up to 150.02 m, 265.19 m/s) |
 
-Navigation over the 20 seeds: position RMSE median 0.54 m, velocity RMSE median 0.076 m/s, end-of-run error median 0.23 m / 0.04 m/s (max 0.56 m / 0.11 m/s).
+Navigation over the 20 seeds (`project3.nav_check --seeds 20 --output results/nav_check`): position RMSE median 0.541 m, velocity RMSE median 0.076 m/s, end-of-run error median 0.234 m / 0.037 m/s (max 0.555 m / 0.114 m/s); 6-state mean NEES 92.2% inside 95% χ²(120)/20 bounds `[4.58, 7.61]`, overall mean 6.05.
 
 ### 3.2 Blocker A: pointing mismatch causes divergence
 
@@ -206,13 +206,13 @@ Navigation notes for T4: 6-state consistency comes from the covariance captured 
 
 ## 8. Acceptance checklist
 
-- [ ] One argument switches the guidance law; the specs of a pair differ only in `method`.
-- [ ] No truth value reaches guidance, control or the filter except the declared ideal mass.
-- [ ] Truth, sensor and initial perturbations each have a test showing they act, and that the onboard side does not know.
-- [ ] Failed, crashed and unimplemented runs are recorded.
-- [ ] Same spec and seed give an identical trajectory, checked by a serial rerun.
-- [ ] ZEM/ZEV runs through the same path with no integration change.
-- [ ] [CODE.md](CODE.md) lists the new files and commands.
+- [x] One argument switches the guidance law; the specs of a pair differ only in `method`.
+- [x] No truth value reaches guidance, control or the filter except the declared ideal mass.
+- [x] Truth, sensor and initial perturbations each have a test showing they act, and that the onboard side does not know.
+- [x] Failed, crashed and unimplemented runs are recorded.
+- [x] Same spec and seed give an identical trajectory, checked by a serial rerun.
+- [x] ZEM/ZEV runs through the same path with no integration change (currently recorded as `not_implemented` until `zem_zev.py` is implemented).
+- [x] [CODE.md](CODE.md) lists the new files and commands.
 
 ## 9. Usage
 
