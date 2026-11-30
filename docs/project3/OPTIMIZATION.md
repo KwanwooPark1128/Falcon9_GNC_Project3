@@ -10,7 +10,7 @@ python -m project3.native --method optimization --time-policy optimized --naviga
 python -m project3.benchmark --time-policy optimized --navigation synthetic_eskf --repeats 5 --first-seed 0 --output results/optimized_benchmark.json
 ```
 
-Use `--time-policy fixed` with the original configuration for the 33 ± 0.6 s comparison derived in [CONTACT_TIMING.md](CONTACT_TIMING.md). A successful optimized landing does not imply that the fixed comparison passed. The runner and benchmark return a nonzero exit status when any required check fails.
+Use `--time-policy fixed` with the original configuration for the 33 ± 0.25 s comparison derived in [CONTACT_TIMING.md](CONTACT_TIMING.md). A successful optimized landing does not imply that the fixed comparison passed. The runner and benchmark return a nonzero exit status when any required check fails.
 
 ## Code flow
 
@@ -57,9 +57,9 @@ Trajectory tracking adds bounded position/velocity feedback. Vertical feedback i
 
 In optimized-time mode, during the last 6 s, scalar thrust shooting predicts the height at which vertical speed reaches zero. It searches only within the unchanged positive engine envelope. Lateral feedback uses the positive planned vertical-force scale, separately from the braking magnitude. A negative vertical tracking request therefore cannot amplify a small lateral correction into a cone-limit tilt.
 
-Fixed-time mode retains trajectory tracking and the 33 s endpoint. A shared estimate-only landing guard can stop the engine in the last second when another held command risks ascent and an upright, low-rate coast is predicted to meet the existing contact limits. Its coast-energy check uses two posterior standard deviations. Cutoff is latched by the adapter; shutdown at 33 s remains mandatory if no earlier cutoff occurs. Settings in config/landing_guard.json are declared controller assumptions, not literature or hardware specifications.
+Fixed-time mode retains trajectory tracking and the 33 s endpoint. In the final second, the shared guard predicts vertical speed through the next hold using the nonlinear model. It first reduces throttle if a positive powered force can avoid ascent. Only unavoidable ascent at minimum thrust can trigger an upright, low-rate safe coast. Its coast-energy check uses two posterior standard deviations. Cutoff is latched; shutdown at 33 s remains mandatory if no earlier cutoff occurs. Settings are controller assumptions, not hardware specifications.
 
-The fixed-time simulator observes actual contact for up to 1 s after 33 s. This observation does not retime the optimization or widen the budgeted ±0.6 s window: contacts outside it still fail. Zero thrust is allowed only after recorded shutdown, and actual engine-off behavior is checked.
+The fixed-time simulator observes actual contact for up to 1 s after 33 s. This observation does not retime the optimization or widen the budgeted ±0.25 s window: contacts outside it still fail. Zero thrust is allowed only after recorded shutdown, and actual engine-off behavior is checked.
 
 Candidate cutoffs lie on the 0.02 s control grid. A conservative coast-energy estimate includes vertical and horizontal speed, height and two posterior standard deviations. Cutoff is allowed when the predicted squared contact speed is at most the unchanged contact limit squared. Near-zero speed does not require a confidently negative vertical velocity. The estimate is a controller heuristic, not a statistical safety certificate.
 

@@ -1,6 +1,6 @@
 {
-  "config_sha256": "c87979983abe7e9cb98d188b07da06cc3a9156b1d19cc2c26db4c5e253008c3d",
-  "controls_sha256": "ed9a294285aef673edc6b66a2a70a95bdf6baf561fbebb70936f2787e6e41d0a",
+  "config_sha256": "0a692907207252f41cc6f74eb4be40df556d973119c5e33ca424e436c0c91a5b",
+  "controls_sha256": "da4e5b429e3cfcdc0c235b173bfa844492cdaffc01bbe643d3ffb19480f3daf3",
   "integration_step_s": 0.01,
   "verification": {
     "passed": true,

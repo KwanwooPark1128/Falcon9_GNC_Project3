@@ -34,6 +34,17 @@ def test_safe_near_rest_cutoff_uses_estimates(setup):
     assert command.thrust_enu_n == (0, 0, 600000)
 
 
+def test_feasible_throttle_reduction_does_not_cut_the_engine(setup):
+    guard, _, measurement, _ = setup
+    estimate = Estimate(32.9, (0, 0, 0.04), (0, 0, -0.81), 29400)
+    command = GuidanceCommand((0, 0, 527000))
+    result = guard.apply(command, estimate, measurement)
+    assert guard.problem.command_thrust_min_n <= result.thrust_enu_n[2] <= 527000
+    assert result.cutoff_time_s is None
+    assert result.diagnostics["phase"] == "fixed_terminal_throttle_cap"
+    assert guard._next_vertical_speed(estimate, result.thrust_enu_n[2], 0.1) <= 0
+
+
 @pytest.mark.parametrize(
     "change",
     [
@@ -83,6 +94,30 @@ def test_observation_window_does_not_retime_the_problem():
     cfg = compose_native_config("zem_zev", "synthetic_eskf")
     assert cfg.scenario.horizon.t_max == 34
     assert make_problem(load_config()).terminal_time_s == 33
+
+
+@pytest.mark.parametrize("method", ["zem_zev", "optimization"])
+def test_perfect_navigation_final_hold_meets_nominal_height_reserve(method):
+    from dataclasses import asdict
+
+    from _rlv_sim_native import rollout_point_mass
+
+    from project3.native import run_native
+
+    config = load_config()
+    _, score, _, records, _ = run_native(method, "identity")
+    assert score["contact_quality_passed"]
+    last = records[-1]
+    estimate = last["estimate"]
+    force = last["limited_force_enu_n"]
+    rows = rollout_point_mass(
+        asdict(make_problem(config).model),
+        [*estimate["position_enu_m"], *estimate["velocity_enu_mps"], estimate["mass_kg"]],
+        [estimate["time_s"], config["time"]["duration_s"]],
+        [force],
+        config["comparison"]["plant_step_s"],
+    )
+    assert abs(rows[-1, 3]) <= config["reference_numerics"]["ground_tolerance_m"]
 
 
 def test_fixed_coast_remains_a_timing_failure_and_requires_real_shutdown():

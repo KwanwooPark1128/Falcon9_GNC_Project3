@@ -1,59 +1,55 @@
-# Contact-time acceptance
+# Fixed terminal time and contact-time error
 
-The planned terminal epoch remains **33 s**. Actual first contact must lie in **[32.4, 33.6] s**, using a common **±0.6 s** window for both laws. Initial conditions, sensors, guidance/control clocks, minimum powered thrust and all position/speed/pose/path limits are unchanged. The optimization still targets the original terminal state at 33 s; this window changes evaluation only.
+The comparison retains a **33.0 s planning target** and accepts actual contact within **±0.25 s**. This is a project criterion derived below, not a numerical requirement quoted from a Falcon 9 paper. Initial conditions, sensor noise and all other physical landing limits are unchanged.
 
-## Literature and project choices
+## Why 33 s
 
-| Source | What it supports | What is chosen here |
-|---|---|---|
-| [Blackmore (2017)](https://www.nationalacademies.org/read/23659/chapter/10), “Small Margin for Error”, pp.35–36; “Recent Advances”, pp.37–39 | Precise vertical position/velocity control, upright touchdown and disturbance dispersions | A contact-time uncertainty budget; Blackmore supplies no ±0.6 s value |
-| [Zaragoza Prous et al. (2025)](https://doi.org/10.3390/aerospace12020111), §4.2.1 | Terminal position/velocity margins of 2 m and 2 m/s | Retain the existing project norms and additional contact limits; no timing number is taken from this paper |
-| [NIST, Expanded uncertainty and coverage factors](https://physics.nist.gov/cuu/Uncertainty/coverage.html) | Expanded uncertainty U = ku and the interpretation of coverage factors | Use k = 3 as an engineering reserve; it is not a 99.7% mission-success claim |
+The pinned CRS-11 event annotations give 429 s and 462 s, a 33 s interval. These are webcast-derived annotations, not exact engine or contact telemetry. The common nonlinear problem independently verifies feasibility at 33 s. A 32.9 s case is also feasible, but changing the planning epoch is not compensation for navigation or shutdown errors. No claim is made that 33 s is globally fuel optimal.
 
-The numerical window is a derived **project criterion**, not a published Falcon 9 requirement. It was fixed from the inputs below before rerunning the paired verification. Observed contact times and pass counts do not enter its calculation.
+The planning target and actual first-contact event are separate quantities. The fixed-time safety guard first checks whether reducing thrust can avoid ascent. It caps thrust when feasible and schedules irreversible shutdown only if even minimum powered thrust cannot retain descent and the coast is safe. This prevents a correct final braking command from being replaced unnecessarily by early engine shutdown.
 
-## Sensor uncertainty budget
+## Literature
 
-The unchanged [sensor configuration](../../configs/gnc/navigation/synthetic_eskf.yaml) specifies radar height σ = 0.5 m at 20 Hz, IMU acceleration σ = 0.08 m/s² per 100 Hz sample, GNSS position/velocity σ = 2.5 m / 0.15 m/s, and accelerometer-bias process noise 0.0005. These are inherited research-demo assumptions, not Falcon 9 flight specifications.
+| Source | Used here |
+|---|---|
+| [Blackmore (2017)](https://www.nationalacademies.org/read/23659/chapter/10), “Small Margin for Error”, pp.35–36 | Sensitivity of the simultaneous zero-height/zero-velocity target; precise vertical state knowledge |
+| [Anzalone et al. (2019), NASA, AAS 19-091](https://ntrs.nasa.gov/citations/20190002112), pp.2–4, 10–11 | Separate descent phases, navigation errors and engine shutdown timing; no lunar vehicle values are transferred |
+| [Zaragoza Prous et al. (2025)](https://doi.org/10.3390/aerospace12020111), §4.2.1 | The retained 2 m / 2 m/s research thresholds; the existing project contact limits remain unchanged |
+| [NIST, uncertainty propagation](https://www.nist.gov/pml/nist-technical-note-1297/nist-tn-1297-appendix-law-propagation-uncertainty) and [coverage factors](https://physics.nist.gov/cuu/Uncertainty/coverage.html) | Covariance, correlated errors and expanded uncertainty; k = 3 is a declared project reserve |
 
-[contact_timing.py](../../project3/contact_timing.py) propagates a three-state vertical covariance model: height, Up velocity and accelerometer bias. Initial position/velocity covariance uses one GNSS observation. Bias standard deviation 0.1 m/s² matches the existing ESKF initializer. Thereafter only IMU propagation and radar updates are used; subsequent GNSS aiding is omitted. The propagation uses discrete IMU sample noise and the Joseph covariance update.
+None supplies a ±0.25 s Falcon 9 tolerance. A local three-sigma budget is not a mission-success probability certificate.
 
-We choose 10 s of radar aiding and take the maximum standard deviation during seconds 9–10 of that covariance calculation. Rounded upward to 0.01 SI units:
+## Why centimetres become tenths of a second
 
-| Quantity | Covariance calculation | Adopted budget |
-|---|---:|---:|
-| Height standard deviation σₕ | 0.110074 m | 0.12 m |
-| Vertical-speed standard deviation σᵥ | 0.055544 m/s | 0.06 m/s |
-| Expanded height error bₕ = 3σₕ | — | 0.36 m |
-| Expanded speed error bᵥ = 3σᵥ | — | 0.18 m/s |
+Near the zero-speed target, nominal height is approximately h(T − τ) = ½aτ². Therefore a height displacement ε produces a time displacement approximately √(2|ε|/a). For example, ε = 0.06 m and a = 8 m/s² give 0.122 s. Dividing height error by terminal velocity is unsuitable because the target velocity is zero.
 
-The 10 s aiding duration and rounding are declared design assumptions in [contact_timing.json](../../project3/config/contact_timing.json). This reduced covariance model omits attitude coupling; it is not asserted to bound every full ESKF scenario. Verification must also inspect at least 10 s of radar availability and the full ESKF posterior envelope during the final second against 0.12 m / 0.06 m/s. Stress scenarios with outages or model mismatch require separate validity checks, not automatic widening of the common window.
+A change in T shifts this braking trajectory; it does not remove the uncertain height displacement. The sensor-driven time spread must be assessed separately from a deterministic early cutoff.
 
-## Nonlinear time sensitivity and clock allowance
+## Reproducible uncertainty calculation
 
-Dividing height error by terminal speed is singular at the zero-speed target. Instead, use a local constant-acceleration sensitivity model around terminal braking.
+[contact_timing.py](../../project3/contact_timing.py) uses only the common model, the deterministic nominal reference and the unchanged [sensor settings](../../configs/gnc/navigation/synthetic_eskf.yaml). Monte Carlo contact times do not enter the calculation.
 
-The guard cannot cut off before t = 32 s. Minimum mass flow, using the conservative effective-force floor and minimum ambient pressure in the corridor, is 180.041639 kg/s. Therefore total mass during the final second is at most:
+The vertical state is height, Up velocity and accelerometer bias. Covariance starts with the existing GNSS and bias priors and propagates on the 0.01 s navigation grid. Unlike the former radar-only calculation, it includes GNSS position/velocity updates and their height/velocity correlation. GNSS is deliberately thinned to one observation every 0.3 s; radar aiding is conservatively delayed until 18 s, leaving 15 s before the target. The nominal reference must already be within the radar range then.
 
-M = 36079 − 32 × 180.041639 = 30317.667547 kg.
+During the final second, this calculation gives maximum standard deviations of approximately 0.07122 m in height and 0.02098 m/s in vertical velocity. Let P denote its correlated 2×2 height/velocity covariance. A timing displacement τ has projected height uncertainty:
 
-With the unchanged 30° force cone and surface gravity, a conservative powered vertical deceleration is:
+σₑ(τ)² = Pₕₕ − 2τPₕᵥ + τ²Pᵥᵥ.
 
-aₘᵢₙ = Fₘᵢₙ cos(30°)/M − g = 4.802281 m/s².
+The common force floor, minimum fuel-flow bound and the guard's 32 s earliest cutoff give a final-second mass bound of 30317.6675 kg. With a terminal force-tilt envelope of 5°, the powered vertical deceleration lower bound is 7.00014 m/s². The tilt envelope is an analysis assumption checked on every validation run, not a new relaxed landing limit.
 
-Upward drag during descent is omitted from this lower bound. The local timing allowance Δtᵤ solves:
+The existing 0.01 m numerical ground tolerance is reserved for nominal model/tracking height error. The local time allowance solves:
 
-½aₘᵢₙΔtᵤ² − bᵥΔtᵤ = bₕ,
+½aₘᵢₙτ² = 0.01 m + 3 max √(Pₕₕ − 2τPₕᵥ + τ²Pᵥᵥ).
 
-Δtᵤ = [bᵥ + √(bᵥ² + 2aₘᵢₙbₕ)]/aₘᵢₙ = 0.426498 s.
+The maximum is over the covariance envelope in the final second. The solution is **0.246438 s**. Add the existing **0.001 s native contact-event resolution**, giving **0.247438 s**. Round upward to the 0.05 s radar sampling period: **0.25 s**.
 
-Add one complete period from each existing clock as a conservative allowance for held commands, control execution, navigation update age and contact integration:
+The 0.1 s guidance hold and the control/navigation clocks already run inside the calibrated plant/controller simulation. They are not additional independent delays to sum again. Their effects are checked with perfect-navigation diagnostics and the unchanged command-hold model.
 
-Δt꜀ = 0.1 + 0.02 + 0.01 + 0.001 = 0.131 s.
+## Applicability and verification
 
-The total is 0.557498 s. Rounding upward to a 0.1 s guidance interval gives **0.6 s**. This sum is an engineering sensitivity budget, not a rigorous closed-loop reachability bound or a statistical certification. Actual contact and every unchanged physical landing condition remain mandatory.
+The nominal diagnostics must remain within the 0.01 m equivalent terminal-height reserve. Actual full-ESKF covariance and projected errors are checked against the calculation, together with at least 15 s of radar aiding, the 0.3 s terminal GNSS-gap envelope and at most 5° actual thrust tilt in the final second. This reduced model is a conditional engineering budget, not a rigorous bound for arbitrary winds, sensor outages or model mismatches. Those cases retain the same window and are reported separately.
 
-## Reproduce
+All runs still require actual soft contact, the original position/speed/pose/path/engine/mass limits and every full guidance call within 0.1 s. The 34 s observation horizon does not enlarge the accepted contact interval of **32.75–33.25 s**.
 
 ```console
 python -m project3.contact_timing
@@ -62,4 +58,4 @@ python -m project3.analysis results/campaigns/fixed_contact_window
 python -m project3.contact_timing --campaign results/campaigns/fixed_contact_window
 ```
 
-Use one worker and set OPENBLAS_NUM_THREADS, OMP_NUM_THREADS and MKL_NUM_THREADS to 1 before starting Python, as in native CI. This controls numerical-library threading; it does not alter the 0.1 s deadline. The first command checks that the independently derived window matches [benchmark.json](../../project3/config/benchmark.json). It reads no simulation outcomes. The last command checks the full ESKF posterior/error envelope and radar availability from the new logs. Reports retain actual contact time, signed error from 33 s and the configured tolerance. Contact outside the window, no contact, an unsafe landing or a guidance deadline miss remains a failure. The 34 s observation horizon does not extend the accepted contact window.
+Use one worker with OPENBLAS_NUM_THREADS, OMP_NUM_THREADS and MKL_NUM_THREADS set to 1 before Python. This controls numerical-library threading, not the 0.1 s pass threshold. A separate prospective seed range tests the chosen window without changing it afterward.

@@ -23,10 +23,11 @@ def test_predeclared_budget_reproduces_common_tolerance():
     config, sensors, settings = inputs()
     original = copy.deepcopy(config)
     result = derive_budget(config, sensors, settings)
-    assert result["recommended_tolerance_s"] == result["configured_tolerance_s"] == 0.6
+    assert result["recommended_tolerance_s"] == result["configured_tolerance_s"] == 0.25
     assert result["height_sigma_budget_m"] >= result["predicted_height_sigma_m"]
     assert result["vertical_speed_sigma_budget_mps"] >= result["predicted_vertical_speed_sigma_mps"]
-    assert sum(result["clock_allowances_s"].values()) == pytest.approx(0.131)
+    assert result["event_time_resolution_s"] == 0.001
+    assert "clock_allowances_s" not in result
     assert config == original
     assert config["time"]["duration_s"] == 33
 
@@ -35,11 +36,8 @@ def test_nonlinear_time_budget_satisfies_zero_speed_error_equation():
     result = derive_budget(*inputs())
     t = result["uncertainty_time_s"]
     k = result["coverage_factor"]
-    height = k * result["height_sigma_budget_m"]
-    speed = k * result["vertical_speed_sigma_budget_mps"]
-    assert 0.5 * result["minimum_vertical_deceleration_mps2"] * t**2 - speed * t == pytest.approx(
-        height
-    )
+    height = result["model_height_reserve_m"] + k * result["projected_sigma_at_root_m"]
+    assert 0.5 * result["minimum_vertical_deceleration_mps2"] * t**2 == pytest.approx(height)
 
 
 @pytest.mark.parametrize("channel", ["radar_sigma", "imu_accel_sigma"])
@@ -83,16 +81,17 @@ def test_full_filter_validation_detects_a_broken_uncertainty_assumption(tmp_path
         seed=0,
         navigation="synthetic_eskf",
         time_policy="fixed",
-        contact_time_tolerance_s=0.6,
+        contact_time_tolerance_s=0.25,
         terminal_time_s=33,
     )
     (tmp_path / "summary.json").write_text(json.dumps({"score": score}), encoding="utf-8")
     covariance = np.full((3, 6), 0.03**2)
-    radar_times = np.arange(20, 33, 0.05)
+    radar_times = np.arange(17, 33, 0.05)
     np.savez(
         tmp_path / "navigation.npz",
         measurement_t=radar_times,
         sensor_radar_valid=np.ones(len(radar_times), dtype=bool),
+        sensor_gnss_valid=np.ones(len(radar_times), dtype=bool),
     )
 
     def write_series():
@@ -100,6 +99,9 @@ def test_full_filter_validation_detects_a_broken_uncertainty_assumption(tmp_path
             tmp_path / "series.npz",
             nav_t=[32, 32.5, 33],
             cov_diag=covariance,
+            vertical_covariance=np.array([np.diag(row[[2, 5]]) for row in covariance]),
+            t=np.array([32, 32.5, 33]),
+            force=np.array([[0, 0, 600000]] * 3),
             nav_est_r=np.zeros((3, 3)),
             nav_truth_r=np.zeros((3, 3)),
             nav_est_v=np.zeros((3, 3)),
@@ -111,4 +113,4 @@ def test_full_filter_validation_detects_a_broken_uncertainty_assumption(tmp_path
     covariance[1, 2] = 0.13**2
     write_series()
     assert not validate_campaign(tmp_path, budget)[0]["assumptions_met"]
-    assert budget["recommended_tolerance_s"] == 0.6
+    assert budget["recommended_tolerance_s"] == 0.25

@@ -125,7 +125,7 @@ class RuntimeTest(unittest.TestCase):
 
     def test_contact_window_is_inclusive_and_rejects_outside_contacts(self):
         tolerance = self.config["evaluation"]["terminal_time_tolerance_s"]
-        self.assertEqual(tolerance, 0.6)
+        self.assertEqual(tolerance, 0.25)
         for offset, expected in [
             (-tolerance, True),
             (tolerance, True),

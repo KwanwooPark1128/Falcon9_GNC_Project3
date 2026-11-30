@@ -1,7 +1,7 @@
 """Estimate-only coast guard; the strict fixed contact epoch is still scored."""
 
 import json
-from dataclasses import replace
+from dataclasses import asdict, replace
 from math import acos, degrees, isfinite, sqrt
 from pathlib import Path
 
@@ -26,6 +26,23 @@ class LandingGuard:
     def __init__(self, problem, period_s):
         self.problem, self.period = problem, period_s
         self.settings = load_settings()
+        self.model = asdict(problem.model)
+
+    def _next_vertical_speed(self, estimate, magnitude, duration):
+        from _rlv_sim_native import rollout_point_mass
+
+        velocity = list(estimate.velocity_enu_mps)
+        sigma = estimate.velocity_std_enu_mps or (0, 0, 0)
+        velocity[2] += self.settings["confidence_sigma"] * sigma[2]
+        # All-up thrust bounds the vertical effect of a tilted engine.
+        rows = rollout_point_mass(
+            self.model,
+            [*estimate.position_enu_m, *velocity, estimate.mass_kg],
+            [estimate.time_s, estimate.time_s + duration],
+            [[0.0, 0.0, magnitude]],
+            0.01,
+        )
+        return float(rows[-1, 6])
 
     def apply(self, command, estimate, measurement):
         remaining = self.problem.time_to_go_s(estimate)
@@ -36,12 +53,33 @@ class LandingGuard:
         sigma_v = estimate.velocity_std_enu_mps or (0, 0, 0)
         confidence = self.settings["confidence_sigma"]
         magnitude = sqrt(sum(value * value for value in command.thrust_enu_n))
-        acceleration_upper = magnitude / estimate.mass_kg - gravity
-        may_ascend = (
-            estimate.velocity_enu_mps[2]
-            + confidence * sigma_v[2]
-            + max(acceleration_upper, 0) * self.period
-        ) >= 0
+        duration = min(self.period, remaining)
+        requested_speed = self._next_vertical_speed(estimate, magnitude, duration)
+        if requested_speed <= 0:
+            return command
+        minimum = self.problem.command_thrust_min_n
+        minimum_speed = self._next_vertical_speed(estimate, minimum, duration)
+        if minimum_speed <= 0:
+            lower, upper = minimum, magnitude
+            for _ in range(20):
+                trial = (lower + upper) / 2
+                if self._next_vertical_speed(estimate, trial, duration) > 0:
+                    upper = trial
+                else:
+                    lower = trial
+                if upper - lower < 1.0:
+                    break
+            return replace(
+                command,
+                thrust_enu_n=tuple(value * lower / magnitude for value in command.thrust_enu_n),
+                diagnostics={
+                    **command.diagnostics,
+                    "phase": "fixed_terminal_throttle_cap",
+                    "guard_requested_end_speed_mps": requested_speed,
+                    "guard_minimum_end_speed_mps": minimum_speed,
+                    "guard_force_cap_n": lower,
+                },
+            )
         height = max(
             0.0,
             estimate.position_enu_m[2]
@@ -63,7 +101,7 @@ class LandingGuard:
             and tilt <= SOFT_TILT_DEG - self.settings["tilt_reserve_deg"]
             and rate <= SOFT_RATE_RADPS
         )
-        if not (may_ascend and safe):
+        if not safe:
             return command
         return replace(
             command,
@@ -73,5 +111,6 @@ class LandingGuard:
                 **command.diagnostics,
                 "phase": "fixed_terminal_coast",
                 "coast_impact_bound_mps": sqrt(impact_squared),
+                "guard_minimum_end_speed_mps": minimum_speed,
             },
         )

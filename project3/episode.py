@@ -347,6 +347,8 @@ def _series(output):
             ]
         )
         data["cov_diag"] = np.diagonal(matrices, axis1=1, axis2=2)[:, [1, 0, 2, 4, 3, 5]]
+        # Both Down states change sign in ENU, so their covariance is unchanged.
+        data["vertical_covariance"] = matrices[:, [2, 5]][:, :, [2, 5]]
         data["nees"] = np.einsum(
             "ni,ni->n", error, np.linalg.solve(matrices, error[..., None])[..., 0]
         )

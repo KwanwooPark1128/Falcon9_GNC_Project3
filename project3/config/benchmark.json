@@ -92,8 +92,8 @@
     "terminal_position_norm_m": 2.0,
     "terminal_speed_mps": 2.0,
     "basis": "Project adoption of Cranfield2025 research thresholds; norm convention is our choice, not a Falcon 9 safety requirement.",
-    "terminal_time_tolerance_s": 0.6,
-    "terminal_time_tolerance_basis": "Project design: nominal IMU/radar covariance budget, 3-sigma reserve, minimum terminal braking acceleration and full guidance/control/navigation/plant periods; reproduce with python -m project3.contact_timing. Not a published Falcon 9 time tolerance."
+    "terminal_time_tolerance_s": 0.25,
+    "terminal_time_tolerance_basis": "Project criterion: correlated height/velocity covariance with conservative GNSS/radar aiding, 3-sigma projected state error, 1 cm nominal model-height reserve and 1 ms contact-event resolution. Held guidance/control clocks are already in the model and are not added again. Reproduce with python -m project3.contact_timing; not a published Falcon 9 tolerance."
   },
   "reference_numerics": {
     "control_intervals": 33,
@@ -114,7 +114,8 @@
     "PROJECT_DESIGN",
     "IERS_CONSTANTS",
     "BLACKMORE2017",
-    "NIST_UNCERTAINTY"
+    "NIST_UNCERTAINTY",
+    "NASA_LPL2019"
   ],
   "sources": {
     "CRS11_DATA": {
@@ -156,7 +157,7 @@
       "used_for": "Tropospheric pressure/density and standard physical constants."
     },
     "PROJECT_DESIGN": {
-      "used_for": "Planar ground-track embedding in ENU; zero cross-track and wind; constant conservative thrust envelope; 33 s common fixed time; model parameter adoption; source-data-derived state treated as exact nominal model input; numerical resolution and scoring norm. Initial nose direction opposes velocity; zero body rates; 0.02 s control and 0.01 s navigation ticks are common integration settings. Native initial throttle is set to the derived minimum engine setting. Structural dry mass excludes the 200 kg unspent RCS reserve; minimum total mass is 25800 kg. Common gravity uses the same mu/radius as the native plant. Commands are held for 0.1 s; native integration is 0.001 s. Matched native aero uses the declared constant Cd with zero lift/fins; ideal actuator response is the initial integration baseline. The 0.6 s contact-time tolerance follows the documented nominal uncertainty/clock budget; it is a project criterion, not a literature-prescribed Falcon 9 requirement. The native pointing reference uses continuous minimum rotations and a shared 2 deg/s slew limit. A one-control-period thrust margin is derived from hydrostatic pressure gradient and the initial descent speed. Reference-test force/tilt reserves are only for the integration fixture; both guidance algorithms retain the common full constraints."
+      "used_for": "Planar ground-track embedding in ENU; zero cross-track and wind; constant conservative thrust envelope; 33 s common fixed time; model parameter adoption; source-data-derived state treated as exact nominal model input; numerical resolution and scoring norm. Initial nose direction opposes velocity; zero body rates; 0.02 s control and 0.01 s navigation ticks are common integration settings. Native initial throttle is set to the derived minimum engine setting. Structural dry mass excludes the 200 kg unspent RCS reserve; minimum total mass is 25800 kg. Common gravity uses the same mu/radius as the native plant. Commands are held for 0.1 s; native integration is 0.001 s. Matched native aero uses the declared constant Cd with zero lift/fins; ideal actuator response is the initial integration baseline. The 0.25 s contact-time tolerance follows the documented correlated terminal-state uncertainty and event-resolution budget; it is a project criterion, not a literature-prescribed Falcon 9 requirement. The native pointing reference uses continuous minimum rotations and a shared 2 deg/s slew limit. A one-control-period thrust margin is derived from hydrostatic pressure gradient and the initial descent speed. Reference-test force/tilt reserves are only for the integration fixture; both guidance algorithms retain the common full constraints."
     },
     "IERS_CONSTANTS": {
       "url": "https://hpiers.obspm.fr/eop-pc/models/constants.html",
@@ -170,6 +171,11 @@
     "NIST_UNCERTAINTY": {
       "url": "https://physics.nist.gov/cuu/Uncertainty/coverage.html",
       "used_for": "Expanded uncertainty U = k*u and coverage-factor interpretation. k=3 and the nonlinear local contact-time sensitivity budget are project choices, not a mission-success probability certificate."
+    },
+    "NASA_LPL2019": {
+      "url": "https://ntrs.nasa.gov/citations/20190002112",
+      "location": "Anzalone et al., Guidance and Navigation Design Trades for the Lunar Pallet Lander, AAS 19-091 (2019), pp.2-4 and 10-11",
+      "used_for": "Method context: separate powered/vertical descent phases, navigation altitude/velocity error and engine shutdown timing. Lunar vehicle values and no numerical touchdown time or tolerance are adopted."
     }
   },
   "integration_fixture": {
