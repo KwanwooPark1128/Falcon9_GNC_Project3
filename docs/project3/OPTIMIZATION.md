@@ -20,7 +20,7 @@ Use `--time-policy fixed` with the original configuration for the strict 33 ± 0
 | Before the episode | optimal_control.py | Solve the nonlinear powered trajectory from the common initial state |
 | Every 2 s, with at least 6 s remaining | realtime.py | Correct the accepted plan from navigation estimates; optionally adjust its absolute endpoint |
 | Every 0.1 s | optimization.py | Schedule correction, track the accepted trajectory and select terminal shooting |
-| Final braking | terminal.py | Shoot thrust magnitude to the powered handoff and schedule a safe coast cutoff |
+| Optimized-time final braking | terminal.py | Shoot thrust magnitude to the powered handoff and schedule a safe coast cutoff |
 | Control boundary | team4_adapter.py | Hold guidance force, limit pointing slew and execute the latched cutoff |
 | Candidate acceptance | planning.py, native_validation.py | Independently replay nonlinear physics at 0.01 s and check feasibility |
 | Actual contact | evaluation.py | Check physical landing, path constraints, status, timing and the separate 33 s reference |
@@ -31,7 +31,7 @@ Preflight duration search, initial planning and solver preparation occur before 
 
 The seven states are position r, velocity v and mass m. Three effective ENU force components are represented by thrust magnitude and two pointing angles. Quaternion and angular-rate states are not optimized; actual attitude dynamics still run in the native simulator.
 
-The objective minimizes −m(N)/m₀ plus a small penalty on changes of normalized thrust. Initial state, terminal position and terminal velocity are hard equalities. Constraints enforce the original nonlinear drag/pressure/gravity/mass-flow dynamics, positive powered-thrust limits, force cone, pointing slew, altitude corridor, descent and fuel reserve. The final 4 s of planned horizontal force are zero. Optimized-time planning also bounds pointing-angle acceleration. These steering settings are controller design choices, not measured Falcon 9 limits.
+The objective minimizes −m(N)/m₀ plus a small penalty on changes of normalized thrust. Initial state, terminal position and terminal velocity are hard equalities. Constraints enforce the original nonlinear drag/pressure/gravity/mass-flow dynamics, positive powered-thrust limits, force cone, pointing slew, altitude corridor, descent and fuel reserve. The initial plan has zero horizontal force during its final 4 s. Both policies bound pointing-angle acceleration to 0.5°/s² and start the pointing reference at rest. These steering settings are controller design choices, not measured Falcon 9 limits.
 
 Saved reference controls only initialize the nonlinear solver. A newly solved, independently checked trajectory is required before flight.
 
@@ -47,13 +47,19 @@ The powered handoff targets zero velocity at H = ¼vₗᵢₘ²/(2g), approximat
 
 CasADi propagates the trajectory and sensitivities. Clarabel solves a reduced conic SQP with 12 force-correction knots, or 36 force variables. Optimized mode adds six penalized terminal residual variables to keep intermediate linearized steps feasible. Acceptance still checks the original nonlinear terminal residuals, path/engine/mass limits and pointing slew. A failed trial never replaces the accepted plan.
 
-Up to three SQP iterations fit within a 75 ms planning budget; individual QP calls have a 15 ms limit. Thread limits are restored after correction. These budgets and measured desktop execution are not a hard real-time scheduling guarantee.
+Up to three SQP iterations share a 75 ms planning budget. Individual QP limits are 40 ms for fixed time and 15 ms for optimized time, capped again by the remaining total budget. Thread limits are restored after correction. These budgets and measured desktop execution are not a hard real-time scheduling guarantee.
 
-Trajectory tracking adds bounded position/velocity feedback. Vertical feedback is attenuated using the ESKF posterior uncertainty, without changing sensor noise or filter state estimates. All gains, reserves and algorithm settings are in config/optimization.json.
+Both policies penalize rapid changes in pointing rate during correction. Fixed-time corrections reserve the final 2 s for vertical force; optimized-time corrections reserve 4 s. The shorter fixed-time hold leaves lateral correction authority before the immutable endpoint. The initial fixed-time trajectory still reserves 4 s, and terminal equalities and nonlinear acceptance remain unchanged.
+
+Trajectory tracking adds bounded position/velocity feedback. Vertical feedback is attenuated using the ESKF posterior uncertainty, without changing sensor noise or filter state estimates. The shared limiter meets the thrust floor by adding vertical authority before maximum-magnitude limiting; it avoids scaling small lateral errors into large tilt commands. All gains, reserves and algorithm settings are in config/optimization.json.
 
 ## Terminal braking and cutoff
 
-During the last 6 s, scalar thrust shooting predicts the height at which vertical speed reaches zero. It searches only within the unchanged positive engine envelope. Lateral feedback uses the positive planned vertical-force scale, separately from the braking magnitude. A negative vertical tracking request therefore cannot amplify a small lateral correction into a cone-limit tilt.
+In optimized-time mode, during the last 6 s, scalar thrust shooting predicts the height at which vertical speed reaches zero. It searches only within the unchanged positive engine envelope. Lateral feedback uses the positive planned vertical-force scale, separately from the braking magnitude. A negative vertical tracking request therefore cannot amplify a small lateral correction into a cone-limit tilt.
+
+Fixed-time mode retains trajectory tracking and the 33 s endpoint. A shared estimate-only landing guard can stop the engine in the last second when another held command risks ascent and an upright, low-rate coast is predicted to meet the existing contact limits. Its coast-energy check uses two posterior standard deviations. Cutoff is latched by the adapter; shutdown at 33 s remains mandatory if no earlier cutoff occurs. Settings in config/landing_guard.json are declared controller assumptions, not literature or hardware specifications.
+
+The fixed-time simulator observes actual contact for up to 1 s after 33 s. This observation does not retime the optimization or widen ±0.01 s: early and late contacts still fail the unchanged strict epoch checks. Zero thrust is allowed only after recorded shutdown, and actual engine-off behavior is checked.
 
 Candidate cutoffs lie on the 0.02 s control grid. A conservative coast-energy estimate includes vertical and horizontal speed, height and two posterior standard deviations. Cutoff is allowed when the predicted squared contact speed is at most the unchanged contact limit squared. Near-zero speed does not require a confidently negative vertical velocity. The estimate is a controller heuristic, not a statistical safety certificate.
 

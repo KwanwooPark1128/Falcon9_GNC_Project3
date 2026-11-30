@@ -1,5 +1,7 @@
 {
   "tilt_margin_deg": 1.5,
   "minimum_time_to_go_s": 0.1,
-  "drag_compensation": true
+  "drag_compensation": true,
+  "minimum_tracking_horizon_s": 8.0,
+  "maximum_tracking_horizon_s": 18.0
 }

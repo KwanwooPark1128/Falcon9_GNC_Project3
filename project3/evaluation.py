@@ -28,7 +28,7 @@ def evaluate_episode(config, rows, guidance_records, *, native_contact=None):
         or (
             row["status"] == "terminal"
             and row["time_s"]
-            >= (cutoff_time if optimized and cutoff_time is not None else target_time) - 1e-9
+            >= (cutoff_time if cutoff_time is not None else target_time) - 1e-9
         )
         for row in guidance_records
     )
@@ -43,10 +43,11 @@ def evaluate_episode(config, rows, guidance_records, *, native_contact=None):
     }
     if not optimized:
         checks.update(fixed_terminal_epoch=epoch_ok, no_early_contact=contact_epoch_ok)
-    else:
+    if optimized:
         checks["within_contact_observation_horizon"] = (
             cutoff_time is not None and cutoff_time <= end_time <= cutoff_time + 1.0 + 1e-9
         )
+    if optimized or cutoff_time is not None:
         off_rows = [row for row in rows if cutoff_time is not None and row[0] >= cutoff_time - 1e-9]
         checks["engine_cutoff"] = (
             bool(off_rows)

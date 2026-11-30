@@ -1,15 +1,17 @@
 """Fixed-epoch ZEM/ZEV feedback guidance with drag feedforward and explicit saturation.
 
 Owner: Jaehyun. Returns effective engine force in ENU from the navigation estimate.
-Gravity enters once, through the zero-effort prediction; drag is compensated from the
-shared point-mass model; limits are the common force envelope and a tightened cone.
+Vertical braking uses the terminal ZEM/ZEV law. Horizontal ZEM/ZEV tracks a closed-form
+zero-terminal-acceleration reference without singular last-tick steering gains.
 """
 
 import json
-from math import hypot, isfinite, radians, sqrt, tan
+from math import isfinite, sqrt
 from pathlib import Path
 
 from .contracts import GuidanceCommand
+from .engine import limit_force
+from .horizontal_reference import HorizontalReference
 from .model import atmosphere
 from .problem import data_digest, load_config
 
@@ -25,6 +27,10 @@ class ZEMZEVGuidance:
         minimum = self.settings["minimum_time_to_go_s"]
         if not isfinite(minimum) or minimum <= 0:
             raise ValueError("minimum_time_to_go_s must be finite and positive")
+        low = self.settings["minimum_tracking_horizon_s"]
+        high = self.settings["maximum_tracking_horizon_s"]
+        if not all(isfinite(value) for value in (low, high)) or not 0 < low <= high:
+            raise ValueError("Tracking horizons must be finite, positive and ordered")
         self.settings_sha256 = data_digest(self.settings)
 
     def initialize(self, problem) -> None:
@@ -33,6 +39,7 @@ class ZEMZEVGuidance:
         if not 0 < tilt <= problem.maximum_thrust_tilt_deg:
             raise ValueError("Tilt margin must leave a positive command cone")
         self.command_tilt_deg = tilt
+        self.horizontal_reference = None
 
     def update(self, estimate) -> GuidanceCommand:
         remaining = self.problem.time_to_go_s(estimate)
@@ -47,13 +54,39 @@ class ZEMZEVGuidance:
         zev = [target_v[i] - (v[i] + g[i] * tau) for i in range(3)]
         acceleration = [6 * zem[i] / tau**2 - 2 * zev[i] / tau for i in range(3)]
         drag = self._drag_acceleration(r[2], v, mass)
-        raw = tuple(mass * (acceleration[i] - drag[i]) for i in range(3))
+        raw = [mass * (acceleration[i] - drag[i]) for i in range(3)]
+        if self.horizontal_reference is None:
+            self.horizontal_reference = HorizontalReference(
+                estimate,
+                self.problem.terminal_time_s,
+                raw[2],
+                drag,
+                self.config["initial"]["native_attitude_rpy_deg"],
+                target_r,
+                target_v,
+            )
+        reference_r, reference_v, _ = self.horizontal_reference.sample(estimate.time_s)
+        step = min(remaining, self.config["comparison"]["guidance_period_s"])
+        _, next_v, _ = self.horizontal_reference.sample(estimate.time_s + step)
+        tracking_tau = min(
+            self.settings["maximum_tracking_horizon_s"],
+            max(remaining, self.settings["minimum_tracking_horizon_s"]),
+        )
+        for j in range(2):
+            delta_v = reference_v[j] - v[j]
+            delta_zem = reference_r[j] - r[j] + delta_v * tracking_tau
+            feedforward = (next_v[j] - reference_v[j]) / step
+            acceleration[j] = (
+                feedforward + 6 * delta_zem / tracking_tau**2 - 2 * delta_v / tracking_tau
+            )
+            raw[j] = mass * (acceleration[j] - drag[j])
         force, flags = self._saturate(raw)
         return GuidanceCommand(
             force,
             "ok",
             {
                 "tgo_s": float(remaining),
+                "tracking_horizon_s": float(tracking_tau),
                 "zem_e_m": zem[0],
                 "zem_n_m": zem[1],
                 "zem_u_m": zem[2],
@@ -91,21 +124,5 @@ class ZEMZEVGuidance:
         return tuple(scale * x for x in velocity)
 
     def _saturate(self, raw):
-        """Cone first (keep the vertical component), then magnitude; report each limit."""
-        east, north, up = raw
-        horizontal = hypot(east, north)
-        up = max(up, 1e-9)
-        maximum_horizontal = up * tan(radians(self.command_tilt_deg))
-        tilt_limited = horizontal > maximum_horizontal
-        if tilt_limited:
-            east, north = (x * maximum_horizontal / horizontal for x in (east, north))
-        magnitude = sqrt(east * east + north * north + up * up)
-        minimum = self.problem.command_thrust_min_n
-        maximum = self.problem.thrust_max_n
-        desired = min(max(magnitude, minimum), maximum)
-        force = tuple(x * desired / magnitude for x in (east, north, up))
-        return force, {
-            "saturated_min": float(magnitude < minimum),
-            "saturated_max": float(magnitude > maximum),
-            "saturated_tilt": float(tilt_limited or raw[2] <= 0),
-        }
+        """Preserve small lateral demands when lifting the command to minimum thrust."""
+        return limit_force(raw, self.problem, maximum_tilt_deg=self.command_tilt_deg)

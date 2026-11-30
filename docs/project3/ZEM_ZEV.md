@@ -1,89 +1,62 @@
 # ZEM/ZEV guidance
 
-Owner: Jaehyun. This file is the single entry point for reviewing, running and testing the ZEM/ZEV law. Figures and per-seed tables: [ZEM_ZEV_results](../../ZEM_ZEV_results/README.md).
+Owner: Jaehyun. The fixed-time law uses navigation estimates, the shared nonlinear model and the original 33 s epoch. [HANDOFF.md](HANDOFF.md) contains paired campaign commands.
 
-## Current integration
+## Vertical braking
 
-The law is merged with the shared pointing adapter, strict contact/pose scorer and campaign runner. See [HANDOFF.md](HANDOFF.md) for paired runs. The table below is historical evidence from the older scorer; it must not be interpreted as current physical-landing success. Its identity run ended 0.00749 m above ground with no contact.
+At each 0.1 s update, τ = max(33 − t, 0.1 s).
 
-## Original targeting-only results
+ZEM = rₜ − (r̂ + v̂τ + ½gτ²), ZEV = vₜ − (v̂ + gτ).
 
-Implemented and checked on top of `main` at `4136ef2` (Windows 11, Python 3.14, MSVC 14.43), 2026-11-30.
+a = 6 ZEM/τ² − 2 ZEV/τ, and F = m̂(a − aᴅ).
 
-| Run | Legacy targeting pass | Notes |
-|---|---|---|
-| Offline 3-DOF, `project3/tests/test_zem_zev.py` | 7/7 tests | Nominal residual below 0.05 m / 0.05 m/s |
-| Native, identity navigation | Pass | 0.05 m, 0.47 m/s, maximum actual tilt 29.38°, fuel 6,677 kg, mean compute 0.19 ms |
-| Native, synthetic_eskf, seeds 0–19 | 10/20 | All 20 within 2 m; 19 within 2 m/s; no tilt violation |
+The vertical channel retains this terminal law. Gravity enters once through the zero-effort prediction. Drag feedforward uses the common atmosphere, drag coefficient and area.
 
-ESKF failures: 8 early contacts (0.01–0.14 s before 33 s), 1 `monotonic_descent`, 1 terminal speed of 2.30 m/s (seed 19). Results are deterministic: the same seed reproduces the same pass count.
+## Horizontal steering
 
-## Run
+Position and velocity targeting alone allow nonzero terminal horizontal acceleration. That can demand a tilted vehicle at touchdown. The horizontal channel therefore tracks a fifth-degree position reference with zero terminal acceleration:
+
+rᵣ(t₀) = r̂(t₀), vᵣ(t₀) = v̂(t₀), aᵣ(t₀) = a₀;
+rᵣ(33) = rₜ, vᵣ(33) = vₜ, aᵣ(33) = 0.
+
+The initial acceleration matches the configured initial nose direction, the initial vertical thrust request and estimated drag. The first navigation observation initializes the reference. No truth state is read. [horizontal_reference.py](../../project3/horizontal_reference.py) solves these boundary equations analytically in normalized time. This steering construction and its settings are project design choices; it is not a published Falcon 9 trajectory or evidence for choosing 33 s.
+
+ZEM/ZEV corrects tracking error using a bounded prediction horizon:
+
+τ꜀ = min(18 s, max(33 − t, 8 s)).
+
+δr = rᵣ − r̂, δv = vᵣ − v̂;
+δZEM = δr + δvτ꜀, δZEV = δv.
+
+aₕ = aᵣ + 6 δZEM/τ꜀² − 2 δZEV/τ꜀.
+
+Here aᵣ is the reference velocity increment divided by the upcoming command-hold duration. This accounts for the 0.1 s force hold. The finite horizon bounds the amplification of late navigation noise. It does not change the mission endpoint or add time optimization.
+
+## Limits and settings
+
+[config/zem_zev.json](../../project3/config/zem_zev.json) contains designed controller settings:
+
+| Setting | Value | Purpose |
+|---|---:|---|
+| Tilt margin | 1.5° | Command cone of 28.5° inside the shared 30° limit |
+| Minimum vertical time to go | 0.1 s | One guidance period |
+| Horizontal tracking horizon | 8–18 s | Bounded late steering gains |
+| Drag compensation | Enabled | Compensate the declared common drag model |
+
+The shared force limiter adds vertical thrust to satisfy the positive engine floor and cone before limiting maximum magnitude. A small lateral correction therefore remains small when vertical feedback requests subminimum thrust. The adapter still applies the shared 2°/s pointing-reference limit.
+
+Both fixed-time laws use [landing_guard.py](../../project3/landing_guard.py). In the final second, an estimate-only guard can stop the engine irreversibly if another command hold risks ascent and the predicted coast contact meets the existing speed/pose limits. Its energy check includes two posterior standard deviations; settings are project design choices, not a safety certificate. Otherwise shutdown occurs at 33 s. The simulator observes at most 1 s beyond that target to detect actual contact. The 33 s target and ±0.01 s contact test are unchanged; late contact still fails.
+
+Diagnostics retain the original terminal ZEM/ZEV, raw force and acceleration, saturation flags and settings hash. `tracking_horizon_s` identifies the separate horizontal tracking horizon. Raw force diagnostics describe the implemented shaped command.
+
+## Validation
 
 ```console
-python -m pip install -e ".[dev,optimization]"
 python -m unittest discover -s project3/tests -v
-python -m project3.native --method zem_zev --navigation identity --output results/zem_zev
-python -m project3.native --method zem_zev --navigation synthetic_eskf --seed 0 --output results/zem_zev_eskf
+python -m project3.campaign --name fixed_nominal --cases A_eskf --methods zem_zev optimization --seeds 0 5 --workers 1 --full-logs
+python -m project3.analysis results/campaigns/fixed_nominal
 ```
 
-On Windows the native build needs the MSVC environment: run the install from a shell where `vcvars64.bat` has been called, with `DISTUTILS_USE_SDK=1`.
+Actual contact, position, speed, pose, path limits and every full guidance call below 0.1 s are required. The strict 33 ± 0.01 s contact check is unchanged. Sensor height uncertainty can still cause early or late contact. Recorded shutdown permits zero force only after its cutoff; powered minimum thrust remains positive, and actual shutdown is checked. A targeting-only or unit-test pass is not a successful physical landing. Historical figures in ZEM_ZEV_results use an older controller/scorer and are not current validation.
 
-## Law
-
-Every 0.1 s guidance tick, from the navigation estimate (r̂, v̂, m̂) only:
-
-τ = max(33 − t, 0.1 s), using the absolute epoch.
-
-g(U) = (0, 0, −μ/(R + U)²).
-
-ZEM = rₜ − (r̂ + v̂τ + ½gτ²), and ZEV = vₜ − (v̂ + gτ).
-
-aₜ = 6 ZEM/τ² − 2 ZEV/τ.
-
-aᴅ = −½ρ(U)CᴅS‖v̂‖v̂/m̂, and F = m̂(aₜ − aᴅ).
-
-rₜ and vₜ are the shared target position and velocity. The drag model uses the shared atmosphere and reference area.
-
-Gravity enters once, through the zero-effort prediction. Drag feedforward is required: without it the nominal 3-DOF case misses by 22.7 m and 31.4 m/s because the law does not know about the roughly 200 kN of initial drag.
-
-Saturation order: (1) project into the command cone 30° − `tilt_margin_deg`, keeping the vertical component; (2) clip the magnitude to [`command_thrust_min_n`, `thrust_max_n`]. Saturation is normal operation, so status stays `ok`. At tgo ≤ 0 the law returns `terminal` with zero force; the adapter already stops calling guidance at 33 s.
-
-## Settings
-
-[config/zem_zev.json](../../project3/config/zem_zev.json); all values are `designed`.
-
-| Key | Value | Reason |
-|---|---|---|
-| `tilt_margin_deg` | 1.5 | Nominal first command is 29.8°; actual tilt overshoots the command by about 0.9° through attitude tracking (DEVELOPMENT.md D4) |
-| `minimum_time_to_go_s` | 0.1 | One guidance period; a 0.5 s floor left 0.08 m / 0.10 m/s offline and violated monotonic descent |
-| `drag_compensation` | true | See Law |
-
-## Diagnostics
-
-Per guidance record, `float` or `str` only (DEVELOPMENT.md D5): `tgo_s`, `zem_e_m`, `zem_n_m`, `zem_u_m`, `zev_e_mps`, `zev_n_mps`, `zev_u_mps`, `raw_force_norm_n`, `saturated_min`, `saturated_max`, `saturated_tilt` (0 or 1), and `settings_sha256`.
-
-## Review checklist
-
-| DEVELOPMENT.md item | Where |
-|---|---|
-| Navigation estimates only, shared frame and units | `update()` reads only `Estimate`; no plant access |
-| Same absolute terminal epoch | `problem.time_to_go_s(estimate)` |
-| Gravity once, force limits, requested vs applied | ZEM/ZEV prediction; `_saturate()`; `raw_force_norm_n` and flags |
-| Terminal, saturation and failure handling | `terminal` status at tgo ≤ 0; saturation flags; the law has no solver to fail |
-| Required logs | Diagnostics above; ZEM/ZEV histories come directly from the log |
-
-## Robustness
-
-Offline 3-DOF (unknown to the law): Cd 0.6, Isp −1%, start +20 m E / −20 m U, start −2 m/s E / +2 m/s U all land within 0.5 m / 0.5 m/s with no constraint violation. Cd 0.4 drives the command onto the thrust floor (flag visible) and still ends within 2 m / 2 m/s, but with upward speed near the end.
-
-Native ESKF diagnosis: navigation is accurate near the end (about 0.1 m, 0.01 m/s). The remaining terminal speed is lateral and comes from tracking: in the last 3 s the law asks for up to −240 kN east while the vehicle delivers +55 kN, because thrust pointing follows at 2 deg/s.
-
-Tried and rejected on seeds 0–19 (official passes): horizontal-only tgo floor 1 s 9/20, 2 s 4/20, 3 s 2/20; finishing the horizontal channel 3–6 s early 0/20 (divergence); limiting the commanded direction to 1.8 deg/s inside the law 0/20 (tilt violations). The simple law above (10/20) is kept.
-
-## Known limits
-
-- Thrust-floor margin: the nominal law asks for 545–566 kN against a 512 kN floor. True drag lower than modelled, or thrust higher, saturates the floor and can produce upward speed (`monotonic_descent`).
-- Early contact: the official rule needs contact no earlier than 33 − 0.01 s; height errors of a few cm move contact by 0.1 s (PLAN_1 §3.3, D2). Guidance cannot remove this.
-- Late lateral corrections are limited by the 2 deg/s pointing reference (D1). Results before the D1 fix measure that integration behaviour as well as the law.
-- The auxiliary mass estimate is ideal (D3).
+Boundary conditions and provenance: [PROBLEM.md](PROBLEM.md), [SOURCES.md](SOURCES.md).

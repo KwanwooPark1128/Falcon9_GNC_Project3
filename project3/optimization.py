@@ -2,12 +2,11 @@
 
 import json
 from dataclasses import replace
-from math import hypot, radians, sqrt, tan
 from pathlib import Path
 from time import perf_counter
 
 from .contracts import GuidanceCommand
-from .engine import bounded_force
+from .engine import limit_force
 from .problem import data_digest, load_config, planning_config
 
 SETTINGS = Path(__file__).parent / "config" / "optimization.json"
@@ -123,19 +122,9 @@ class OptimizationGuidance:
             )
             for j in range(3)
         )
-        force = bounded_force(
+        force, limits = limit_force(
             requested, self.problem, maximum_tilt_deg=self.settings["tracking_tilt_deg"]
         )
-        raw_magnitude = sqrt(sum(value * value for value in requested))
-        maximum_horizontal = max(requested[2], 0) * tan(radians(self.settings["tracking_tilt_deg"]))
-        limits = {
-            "raw_force_norm_n": raw_magnitude,
-            "saturated_min": float(raw_magnitude < self.problem.command_thrust_min_n),
-            "saturated_max": float(raw_magnitude > self.problem.thrust_max_n),
-            "saturated_tilt": float(
-                requested[2] <= 0 or hypot(*requested[:2]) > maximum_horizontal
-            ),
-        }
         terminal_diagnostics = {}
         cutoff_time = None
         if (
