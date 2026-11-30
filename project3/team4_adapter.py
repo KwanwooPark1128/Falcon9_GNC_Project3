@@ -9,11 +9,17 @@ from .frames import enu_to_ned, ned_to_enu
 
 
 def estimate_from_navigation(measurement: object) -> Estimate:
+    def uncertainty(name):
+        value = getattr(measurement, name, None)
+        return None if value is None else tuple(abs(x) for x in ned_to_enu(value))
+
     return Estimate(
         float(measurement.t),
         ned_to_enu(measurement.r_ned),
         ned_to_enu(measurement.v_ned),
         float(measurement.m),
+        uncertainty("position_std_ned"),
+        uncertainty("velocity_std_ned"),
     )
 
 
@@ -62,13 +68,23 @@ class Team4GuidanceAdapter:
         slot = round(float(t) / self.period_s)
         on_tick = isclose(float(t), slot * self.period_s, abs_tol=1e-9, rel_tol=0)
         problem = getattr(self.guidance, "problem", None)
-        terminal = problem is not None and t >= problem.terminal_time_s - 1e-9
+        event_terminated = (
+            getattr(self.guidance, "config", {}).get("time", {}).get("policy") == "optimized"
+        )
+        cutoff = cache.get("command", {}).get("cutoff_time_s")
+        terminal = (
+            (cutoff is not None and t >= cutoff - 1e-9)
+            if event_terminated
+            else problem is not None and t >= problem.terminal_time_s - 1e-9
+        )
         records = list(memory.get("guidance_records", []))
-        if terminal:
-            command = GuidanceCommand((0, 0, 0), "terminal")
-        elif on_tick and cache.get("slot") != slot:
+        if on_tick and cache.get("slot") != slot:
             new_record = True
-            command = self.guidance.update(estimate)
+            command = (
+                GuidanceCommand((0, 0, 0), "terminal", cutoff_time_s=cutoff)
+                if terminal
+                else self.guidance.update(estimate)
+            )
             elapsed = perf_counter() - started
             records.append(
                 {
@@ -77,10 +93,13 @@ class Team4GuidanceAdapter:
                     "requested_force_enu_n": list(command.thrust_enu_n),
                     "status": command.status,
                     "diagnostics": dict(command.diagnostics),
+                    "scheduled_cutoff_s": command.cutoff_time_s,
                     "compute_time_s": elapsed,
                 }
             )
             cache = {"slot": slot, "command": asdict(command)}
+        elif terminal:
+            command = GuidanceCommand((0, 0, 0), "terminal", cutoff_time_s=cutoff)
         elif "command" in cache:
             command = GuidanceCommand(**cache["command"])
         else:
@@ -94,6 +113,10 @@ class Team4GuidanceAdapter:
             else self._pointing_command(force, x_hat, updated)
         )
         if new_record:
+            if self.native_phase is not None:
+                result[1]["guidance_records"][-1]["limited_force_enu_n"] = list(
+                    ned_to_enu(result[0].thrust_vector)
+                )
             result[1]["guidance_records"][-1]["compute_time_s"] = perf_counter() - started
         return result
 
@@ -111,7 +134,9 @@ class Team4GuidanceAdapter:
             command = command.replace(active_engines=np.zeros_like(self.active_engines))
         if previous.get("slot") == slot:
             return command.replace(
-                q_ref=np.asarray(previous["q"]), w_ref=np.asarray(previous["rate"])
+                thrust_vector=dcm_from_quat(previous["q"])[:, 0] * np.linalg.norm(force),
+                q_ref=np.asarray(previous["q"]),
+                w_ref=np.asarray(previous["rate"]),
             ), memory
         old_q = np.asarray(previous.get("q", x_hat.q_bn), float)
         old_axis = dcm_from_quat(old_q)[:, 0]
@@ -144,7 +169,8 @@ class Team4GuidanceAdapter:
                 "rate": rate.tolist(),
             },
         }
-        return command.replace(q_ref=q_ref, w_ref=rate), memory
+        applied_force = dcm_from_quat(q_ref)[:, 0] * magnitude
+        return command.replace(thrust_vector=applied_force, q_ref=q_ref, w_ref=rate), memory
 
     def track(self, x_hat, t, memory):
         return self(x_hat, t, memory)

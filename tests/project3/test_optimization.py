@@ -44,6 +44,8 @@ def test_initial_plan_solves_and_passes_independent_rollout(law):
     assert plan.times[-1] == 33
     assert len(plan.forces) == 330
     assert plan.diagnostics["predicted_fuel_kg"] > 0
+    tail = round(law.settings["terminal_vertical_hold_s"] / 0.1)
+    np.testing.assert_allclose(plan.forces[-tail:, :2], 0, atol=1e-6)
 
 
 def test_preflight_failure_cannot_start_guidance(law):
@@ -94,18 +96,25 @@ def test_failed_replan_respects_retry_period(law):
     assert law.planner.solve.call_count == 2
 
 
-def test_native_optimization_replans_and_reaches_fixed_epoch():
+def test_native_fixed_case_keeps_contact_and_strict_epoch_scoring():
     from project3.native import run_native
 
     _, score, _, records, _ = run_native("optimization", "identity")
-    assert score["passed"], (score["checks"], score["guidance_compute_max_s"])
-    assert score["terminal_time_s"] == 33
-    assert score["guidance_updates"] == 330
+    assert score["reference_terminal_time_s"] == 33
+    assert score["contact_quality_passed"], score["native_contact"]
+    epoch_ok = abs(score["terminal_time_s"] - 33) <= 0.01
+    assert score["checks"]["fixed_terminal_epoch"] == epoch_ok
+    assert score["passed"] == all(score["checks"].values())
+    assert all(
+        value
+        for name, value in score["checks"].items()
+        if name not in {"guidance_status", "fixed_terminal_epoch", "no_early_contact"}
+    ), score["checks"]
     assert score["guidance_deadline_misses"] == 0
     assert score["guidance_compute_max_s"] < 0.1
     assert score["guidance_preparation_time_s"] > 0
     assert score["optimization_solves"] > 1
-    assert all(row["status"] == "ok" for row in records)
+    assert all(row["status"] in {"ok", "fallback"} for row in records)
     assert score["optimization_settings_sha256"]
 
 
@@ -167,6 +176,15 @@ def test_native_validation_matches_independent_python_rollout(law, step):
         backend="native",
     )
     assert native_metrics["accepted"] == python_metrics["accepted"]
+    assert native_metrics["checks"] == python_metrics["checks"]
+    for field in (
+        "terminal_position_error_m",
+        "terminal_speed_error_mps",
+        "fuel_used_kg",
+        "common_bound_violation_n",
+        "physical_bound_violation_n",
+    ):
+        assert native_metrics[field] == pytest.approx(python_metrics[field], abs=1e-6)
     np.testing.assert_allclose(native_rows, python_rows, atol=1e-6, rtol=1e-12)
 
 

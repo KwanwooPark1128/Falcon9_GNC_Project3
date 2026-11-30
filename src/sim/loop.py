@@ -25,6 +25,7 @@ from core.interfaces import (
 )
 from core.seeding import rng_from_seed
 from plant.dynamics import termination_reason
+from sim import contact
 from sim.schedule import build_schedule
 
 
@@ -99,25 +100,6 @@ def _log_step(log, aux_log, state, phase, aux):
     aux_log.append({key: np.asarray(value) for key, value in aux.items()})
 
 
-# Structural-survival contact limits: reaching the ground within these counts as a
-# (possibly imperfect) LANDING; exceeding any of them is a CRASH. Distinct from the tighter
-# soft-landing SUCCESS tolerances. Grounded in legged-lander limits: F9-class legs tolerate a few
-# m/s sink and a few degrees of tilt; > ~6 m/s sink / large tilt / spin tips or collapses it.
-_CRASH_SINK = 6.0  # vertical sink rate [m/s]
-_CRASH_HORIZ = 4.0  # horizontal velocity [m/s] (tip-over on contact)
-_CRASH_TILT_DEG = 15.0  # attitude tilt from vertical [deg]
-_CRASH_RATE = 0.35  # body angular rate [rad/s] (~20 deg/s; tumbling arrival)
-
-# Genuine SOFT-landing limits (the upper end of a real set-down): F9/Apollo-LM nominal touchdown is
-# ~1–2 m/s sink, <1 m/s lateral, near-vertical, near-zero spin. A contact within the CRASH limits
-# but ABOVE these is 'hard' — structurally survivable (legs absorb it) but NOT soft. (2022 IJASS
-# cites 5 m/s as the *allowable* bound; this is the *good*-landing bar, deliberately tighter.)
-_SOFT_SINK = 2.0  # vertical sink rate [m/s]
-_SOFT_HORIZ = 1.0  # horizontal velocity [m/s]
-_SOFT_TILT_DEG = 5.0  # attitude tilt from vertical [deg]
-_SOFT_RATE = 0.1  # body angular rate [rad/s] (~6 deg/s)
-
-
 def _finalize(log, aux_log, final_state, bundle, hit_max, pos_tol, speed_tol, tilt_tol_deg):
     """Assemble an EpisodeResult + KPIs from the logged trajectory (shared by both rate paths)."""
     t_arr = np.asarray(log["t"])
@@ -172,10 +154,10 @@ def _finalize(log, aux_log, final_state, bundle, hit_max, pos_tol, speed_tol, ti
     # structural-survival limit is exceeded, it is a CRASH, not a landing — a 15 m/s slam must not
     # be recorded identically to a 0.5 m/s set-down.
     if reason == int(TerminationReason.TOUCHDOWN) and (
-        landing_speed_vertical > _CRASH_SINK
-        or landing_speed_horizontal > _CRASH_HORIZ
-        or landing_tilt > np.deg2rad(_CRASH_TILT_DEG)
-        or landing_rate > _CRASH_RATE
+        landing_speed_vertical > contact.CRASH_SINK_MPS
+        or landing_speed_horizontal > contact.CRASH_HORIZONTAL_MPS
+        or landing_tilt > np.deg2rad(contact.CRASH_TILT_DEG)
+        or landing_rate > contact.CRASH_RATE_RADPS
     ):
         reason = int(TerminationReason.CRASH)
 
@@ -187,10 +169,10 @@ def _finalize(log, aux_log, final_state, bundle, hit_max, pos_tol, speed_tol, ti
         landing_class = (
             "soft"
             if (
-                landing_speed_vertical <= _SOFT_SINK
-                and landing_speed_horizontal <= _SOFT_HORIZ
-                and landing_tilt <= np.deg2rad(_SOFT_TILT_DEG)
-                and landing_rate <= _SOFT_RATE
+                landing_speed_vertical <= contact.SOFT_SINK_MPS
+                and landing_speed_horizontal <= contact.SOFT_HORIZONTAL_MPS
+                and landing_tilt <= np.deg2rad(contact.SOFT_TILT_DEG)
+                and landing_rate <= contact.SOFT_RATE_RADPS
             )
             else "hard"
         )
@@ -201,7 +183,7 @@ def _finalize(log, aux_log, final_state, bundle, hit_max, pos_tol, speed_tol, ti
         "position": bool(landing_position_error > pos_tol),
         "speed": bool(landing_speed > speed_tol),
         "tilt": bool(landing_tilt > np.deg2rad(tilt_tol_deg)),
-        "rate": bool(landing_rate > _CRASH_RATE),  # tumbling-but-upright is not a success
+        "rate": bool(landing_rate > contact.CRASH_RATE_RADPS),
         "fuel": bool(fuel_margin <= 0.0),
     }
     # SUCCESS requires a genuine SOFT landing (sink≤2 / lateral≤1 m/s, etc. — landing_class) ON

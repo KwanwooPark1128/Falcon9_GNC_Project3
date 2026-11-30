@@ -8,6 +8,7 @@ Plan 1 (integration) and Plan 2 (verification).
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import math
 import os
@@ -69,10 +70,15 @@ class EpisodeSpec:
     initial_velocity_offset_enu_mps: tuple = (0.0, 0.0, 0.0)
     initial_mass_offset_kg: float = 0.0
     mass_estimate_scale: float = 1.0
+    time_policy: str = "fixed"
 
     def __post_init__(self):
         if self.method not in METHODS or self.navigation not in NAVIGATION:
             raise ValueError("Unknown method or navigation")
+        if self.time_policy not in {"fixed", "optimized"}:
+            raise ValueError("Unknown time policy")
+        if self.time_policy == "optimized" and self.method != "optimization":
+            raise ValueError("Optimized-time policy is supported only by optimization guidance")
         for key in self.truth_overrides:
             if not key.startswith(TRUTH_PREFIXES):
                 raise ValueError(f"Not a truth-side key: {key}")
@@ -94,6 +100,8 @@ class EpisodeSpec:
             object.__setattr__(self, name, value)
         if not (math.isfinite(self.mass_estimate_scale) and self.mass_estimate_scale > 0):
             raise ValueError("mass_estimate_scale must be positive")
+        if not math.isfinite(self.initial_mass_offset_kg):
+            raise ValueError("initial_mass_offset_kg must be finite")
 
 
 @dataclass
@@ -108,6 +116,8 @@ class EpisodeOutput:
     result: object = None
     covariance: list = field(default_factory=list)
     configs: dict = field(default_factory=dict)
+    problem: dict = field(default_factory=dict)
+    source_config_sha256: str | None = None
 
 
 class NavigationWrapper:
@@ -169,8 +179,26 @@ def run_episode(spec, config_path=DEFAULT_CONFIG, *, t_max=None):
     from sim.loop import run_simulation
 
     from .native import compose_native_config
+    from .time_selection import resolve_case
 
-    nominal = compose_native_config(spec.method, spec.navigation, spec.seed, config_path)
+    source_digest = data_digest(load_config(config_path))
+    try:
+        config_path = resolve_case(config_path, spec.time_policy)
+    except Exception as error:
+        if type(error).__name__ != "PlanningError":
+            raise
+        return EpisodeOutput(
+            spec,
+            "preflight_failed",
+            f"PlanningError: {error}",
+            error,
+            problem=load_config(config_path),
+            source_config_sha256=source_digest,
+        )
+    common = load_config(config_path)
+    nominal = compose_native_config(
+        spec.method, spec.navigation, spec.seed, config_path, spec.time_policy
+    )
     if t_max is not None:
         nominal.scenario.horizon.t_max = t_max
     truth, sensor, filt = (copy.deepcopy(nominal) for _ in range(3))
@@ -220,70 +248,34 @@ def run_episode(spec, config_path=DEFAULT_CONFIG, *, t_max=None):
             "NotImplementedError": "not_implemented",
         }.get(type(cause).__name__, "runtime_error")
         return EpisodeOutput(
-            spec, outcome, f"{type(cause).__name__}: {cause}", error, configs=configs
+            spec,
+            outcome,
+            f"{type(cause).__name__}: {cause}",
+            error,
+            configs=configs,
+            problem=common,
+            source_config_sha256=source_digest,
         )
 
-    rows, records, score = _score(spec, config_path, truth_bundle, result)
-    return EpisodeOutput(
-        spec, "completed", None, None, score, rows, records, result, nav.covariance, configs
+    from .native import score_native_result
+
+    score, rows, records = score_native_result(
+        common, nominal, truth_bundle, result, spec.method, spec.seed
     )
-
-
-def _score(spec, config_path, bundle, result):
-    """Same rows and score as the previous run_native."""
-    from core.frames import dcm_from_quat
-
-    from .evaluation import evaluate_episode
-    from .frames import ned_to_enu
-
-    config = load_config(config_path)
-    rows = []
-    for i, time in enumerate(result.t):
-        force = dcm_from_quat(result.q_bn[i]) @ result.aux["per_tick"][i]["T_body"]
-        rows.append(
-            (
-                float(time),
-                *ned_to_enu(result.r_ned[i]),
-                *ned_to_enu(result.v_ned[i]),
-                float(result.m[i]),
-                *ned_to_enu(force),
-            )
-        )
-    records = result.aux["guidance_records"]
-    score = evaluate_episode(
-        config,
+    return EpisodeOutput(
+        spec,
+        "completed",
+        None,
+        None,
+        score,
         rows,
         records,
-        native_contact={
-            "classification": result.landing_class,
-            "legacy_success": bool(result.success),
-            "termination_reason": int(result.termination_reason),
-            "position_error_m": float(result.landing_position_error),
-            "speed_mps": float(result.landing_speed),
-            "sink_mps": float(result.landing_speed_vertical),
-            "horizontal_speed_mps": float(result.landing_speed_horizontal),
-            "tilt_deg": math.degrees(float(result.landing_tilt)),
-            "rate_radps": float(result.landing_rate),
-        },
+        result,
+        nav.covariance,
+        configs,
+        problem=common,
+        source_config_sha256=source_digest,
     )
-    navigation = {
-        "identity": "gnc.navigation.identity.build",
-        "synthetic_eskf": "gnc.navigation.synthetic_eskf.build",
-    }[spec.navigation]
-    score.update(
-        method=spec.method,
-        navigation=navigation,
-        seed=int(spec.seed),
-        config_sha256=data_digest(config),
-        native_aero=bundle.meta["aero_model"],
-        native_actuator=bundle.meta["actuator_model"],
-    )
-    if spec.method == "optimization" and records:
-        diagnostics = records[0]["diagnostics"]
-        score["guidance_preparation_time_s"] = diagnostics["preparation_time_s"]
-        score["optimization_settings_sha256"] = diagnostics["settings_sha256"]
-        score["optimization_solves"] = max(r["diagnostics"].get("solve_count", 0) for r in records)
-    return rows, records, score
 
 
 def _git(*args):
@@ -293,6 +285,28 @@ def _git(*args):
         ).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return None
+
+
+def guidance_settings_hashes():
+    """Fingerprint both submitted laws, including changes before a commit."""
+    return {
+        f"{method}_settings_sha256": data_digest(
+            json.loads((ROOT / "project3" / "config" / f"{method}.json").read_text("utf-8"))
+        )
+        for method in ("optimization", "zem_zev")
+    }
+
+
+def implementation_digest():
+    """Keep development resumes from reusing results after uncommitted code changes."""
+    digest = hashlib.sha256()
+    extensions = {".py", ".cpp", ".h", ".hpp", ".yaml", ".yml", ".json"}
+    for folder in ("project3", "src", "configs"):
+        for path in sorted((ROOT / folder).rglob("*")):
+            if path.is_file() and path.suffix in extensions:
+                digest.update(path.relative_to(ROOT).as_posix().encode())
+                digest.update(path.read_bytes())
+    return digest.hexdigest()
 
 
 def _series(output):
@@ -349,6 +363,8 @@ def _series(output):
     data["g_failure"] = np.array(
         [str(r["diagnostics"].get("failure", "")) for r in records], dtype=str
     )
+    for name in ("raw_force_norm_n", "saturated_min", "saturated_max", "saturated_tilt"):
+        data[f"g_{name}"] = np.array([r["diagnostics"].get(name, math.nan) for r in records])
     return data
 
 
@@ -370,15 +386,20 @@ def write_episode(output, directory, *, full_logs=False, workers=1):
 
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
-    settings = ROOT / "project3" / "config" / "optimization.json"
+    problem = output.problem or load_config()
+    (directory / "problem.json").write_text(
+        json.dumps(problem, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    )
     manifest = {
         "schema": 1,
         "spec": asdict(output.spec),
         "outcome": output.outcome,
         "git_commit": _git("rev-parse", "HEAD"),
         "git_dirty": bool(_git("status", "--porcelain", "--untracked-files=no")),
-        "config_sha256": data_digest(load_config()),
-        "optimization_settings_sha256": data_digest(json.loads(settings.read_text("utf-8"))),
+        "config_sha256": output.source_config_sha256 or data_digest(problem),
+        "effective_config_sha256": data_digest(problem),
+        "implementation_sha256": implementation_digest(),
+        **guidance_settings_hashes(),
         "python": platform.python_version(),
         "platform": platform.platform(),
         "processor": platform.processor(),

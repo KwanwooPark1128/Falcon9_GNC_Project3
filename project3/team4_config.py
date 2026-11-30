@@ -4,6 +4,8 @@ The matched baseline explicitly selects point-mass aero and ideal actuators.
 Team 4 attitude dynamics, control, mass properties and navigation remain active.
 """
 
+from math import ceil
+
 from .frames import enu_to_ned
 from .problem import DEFAULT_CONFIG
 
@@ -51,7 +53,11 @@ def common_overrides(config: dict) -> dict:
         "scenario.ic.w_body": initial["native_body_rates_radps"],
         "scenario.ic.throttle0": vacuum_min / vacuum_max,
         "scenario.dispersion.enable": False,
-        "scenario.horizon.t_max": config["time"]["duration_s"],
+        "scenario.horizon.t_max": (
+            ceil((config["time"]["selection"]["necessary_bounds_s"][1] + 1.0) / 0.1) * 0.1
+            if config["time"].get("policy") == "optimized"
+            else config["time"]["duration_s"]
+        ),
         "scenario.horizon.ctrl_dt": comparison["control_period_s"],
         "scenario.horizon.nav_dt": comparison["navigation_period_s"],
         "scenario.horizon.guidance_dt": comparison["guidance_period_s"],

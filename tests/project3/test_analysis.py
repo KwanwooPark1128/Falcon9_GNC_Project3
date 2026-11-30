@@ -85,7 +85,9 @@ def test_extended_metrics_columns_on_real_episode(tmp_path):
     # Commands, solver, timing, navigation
     assert row["commanded_tilt_excess_deg"] >= 0.0
     assert 0.0 <= row["saturated_tilt_fraction"] <= 1.0
-    assert row["req_minus_lim_rms_n"] is None  # g_limited is NaN until adapter logs it
+    assert row["req_minus_lim_rms_n"] is not None
+    assert math.isfinite(row["req_minus_lim_rms_n"])
+    assert row["req_minus_lim_rms_n"] > 0  # The real shared pointing limiter is active.
     assert row["max_commanded_dir_rate_degps"] >= 0.0
     assert row["first_failure_time_s"] is None
     assert row["compute_mean_s"] > 0.0

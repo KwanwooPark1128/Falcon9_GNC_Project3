@@ -36,6 +36,8 @@ class Estimate:
     position_enu_m: Vector3
     velocity_enu_mps: Vector3
     mass_kg: float
+    position_std_enu_m: Vector3 | None = None
+    velocity_std_enu_mps: Vector3 | None = None
 
     def __post_init__(self) -> None:
         if not isfinite(self.time_s) or self.time_s < 0:
@@ -44,6 +46,13 @@ class Estimate:
             raise ValueError("mass_kg must be finite and positive")
         object.__setattr__(self, "position_enu_m", vector3(self.position_enu_m))
         object.__setattr__(self, "velocity_enu_mps", vector3(self.velocity_enu_mps))
+        for name in ("position_std_enu_m", "velocity_std_enu_mps"):
+            value = getattr(self, name)
+            if value is not None:
+                value = vector3(value)
+                if min(value) < 0:
+                    raise ValueError("Standard deviations must be nonnegative")
+                object.__setattr__(self, name, value)
 
 
 @dataclass(frozen=True)
@@ -123,9 +132,14 @@ class GuidanceCommand:
     thrust_enu_n: Vector3
     status: str = "ok"
     diagnostics: Mapping[str, float | str] = field(default_factory=dict)
+    cutoff_time_s: float | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "thrust_enu_n", vector3(self.thrust_enu_n))
+        if self.cutoff_time_s is not None and (
+            not isfinite(self.cutoff_time_s) or self.cutoff_time_s < 0
+        ):
+            raise ValueError("Cutoff epoch must be finite and nonnegative")
 
 
 class Guidance(Protocol):

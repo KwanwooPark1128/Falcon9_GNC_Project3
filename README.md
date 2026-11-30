@@ -7,6 +7,7 @@ Develop **ZEM/ZEV and optimization-based terminal landing guidance** using one s
 | [Problem](docs/project3/PROBLEM.md) | Fixed initial state, 33 s terminal epoch, physics and constraints |
 | [Sources](docs/project3/SOURCES.md) | Public evidence, calculated values, and declared modelling choices |
 | [Development and roles](docs/project3/DEVELOPMENT.md) | Owners, workflow and deliverables |
+| [Integration handoff](docs/project3/HANDOFF.md) | Commands and comparison rules for Anand and Philipp |
 | [Guidance interface](docs/project3/INTERFACES.md) | ENU net force, timing, logging and terminal handling |
 | [Code and development commands](docs/project3/CODE.md) | Native runner, solver conversion and candidate validation |
 
@@ -28,7 +29,16 @@ python -m project3.native --method optimization --check-config
 
 The reference command runs the **actual C++ plant, common attitude control and allocation** with a diagnostic reference follower. Identity navigation is an explicit deterministic integration check. Select `--navigation synthetic_eskf` for Team 4's IMU/GNSS/radar and ESKF pipeline.
 
-The [optimization guidance](docs/project3/OPTIMIZATION.md) uses a nonlinear preflight plan, fast sequential QP corrections and trajectory tracking. [ZEM/ZEV](project3/zem_zev.py) remains Jaehyun's development entry point. Change only `--method` to select a law.
+The [optimization guidance](docs/project3/OPTIMIZATION.md) uses a nonlinear preflight plan, fast sequential QP corrections and trajectory tracking. [ZEM/ZEV guidance](docs/project3/ZEM_ZEV.md) uses fixed-epoch ZEM/ZEV feedback with drag feedforward and explicit saturation. Change only `--method` to select a law.
+
+To optimize the powered-phase duration and terminate on actual contact:
+
+```console
+python -m project3.native --method optimization --time-policy optimized --navigation synthetic_eskf --seed 0 --output results/optimized --replay
+python -m project3.benchmark --time-policy optimized --navigation synthetic_eskf --repeats 5 --first-seed 0 --output results/optimized_benchmark.json
+```
+
+The default `--time-policy fixed` preserves the 33 s comparison. Optimized mode retains the same initial state, sensors, physical constraints and touchdown limits; the 33 s comparison is reported separately. Time selection and initial planning run before the episode clock.
 
 ## Shared baseline
 
@@ -38,7 +48,7 @@ Guidance runs every 0.1 s with zero-order-held force. Control runs every 0.02 s,
 
 ![Offline held-force feasibility check](artifacts/project3/reference_check.png)
 
-The [offline summary](artifacts/project3/reference_summary.json) verifies the held-force problem. The [native reference snapshot](artifacts/project3/native_reference_summary.json) records fixed-time targeting separately from native contact classification. Passing terminal targeting does not itself mean physical touchdown occurred.
+The [offline summary](artifacts/project3/reference_summary.json) verifies the held-force problem. The [native reference snapshot](artifacts/project3/native_reference_summary.json) records the original fixed-time fixture. Current scoring requires actual soft contact, position/speed/pose/path limits and the full guidance deadline. Fixed mode additionally requires contact at 33 ± 0.01 s; optimized mode requires an executed engine cutoff followed by contact. Historical fixed-time artifacts do not describe optimized-mode performance.
 
 The reference follower and its interior test trajectory are integration fixtures, not either submitted guidance law. No completed optimization/ZEM-ZEV comparison is claimed.
 

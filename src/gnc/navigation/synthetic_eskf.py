@@ -126,6 +126,12 @@ class SensorMeasurement(Measurement):
     gnss_outlier: bool = False
 
 
+@dataclass(frozen=True)
+class FilteredMeasurement(Measurement):
+    position_std_ned: object = None
+    velocity_std_ned: object = None
+
+
 class SyntheticESKF:
     def __init__(
         self,
@@ -534,13 +540,16 @@ class SyntheticESKF:
             )
         # Control uses Earth-relative body rate; the physical gyro observes inertial rate.
         w = np.asarray(meas.gyro_body) - mem["bg"] - rot(mem["q"]).T @ self.frame.omega
-        return Measurement(
+        sigma = np.sqrt(np.maximum(np.diag(mem["P"]), 0.0))
+        return FilteredMeasurement(
             r_ned=mem["r"].copy(),
             v_ned=mem["v"].copy(),
             q_bn=mem["q"].copy(),
             w_body=w,
             m=meas.m,
             t=float(meas.t),
+            position_std_ned=sigma[:3].copy(),
+            velocity_std_ned=sigma[3:6].copy(),
         ), mem
 
 

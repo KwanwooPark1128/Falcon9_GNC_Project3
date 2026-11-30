@@ -1,0 +1,5 @@
+{
+  "tilt_margin_deg": 1.5,
+  "minimum_time_to_go_s": 0.1,
+  "drag_compensation": true
+}

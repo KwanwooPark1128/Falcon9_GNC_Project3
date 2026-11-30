@@ -9,8 +9,11 @@
 | project3/model.py | Variable-mass 3-DOF physics with standard atmosphere and matched inverse-square gravity |
 | project3/optimization.py | Preflight, fast replanning and trajectory tracking |
 | project3/realtime.py | Reduced sequential QP, sensitivities and nonlinear acceptance |
+| project3/time_selection.py | Preflight duration optimization and guidance-grid refinement |
+| project3/terminal.py | Terminal thrust shooting and irreversible coast cutoff |
+| project3/native_validation.py | Vectorized feasibility metrics for the native candidate replay |
 | project3/benchmark.py | Repeated native timing and targeting measurements |
-| project3/zem_zev.py | Jaehyun's analytical guidance entry point |
+| project3/zem_zev.py | Fixed-epoch ZEM/ZEV feedback guidance ([ZEM_ZEV.md](ZEM_ZEV.md)) |
 | project3/engine.py | Net/vacuum conversions, legacy LCvx inputs and explicit force projection |
 | project3/planning.py | Nonlinear held-force candidate rollout and feasibility check |
 | project3/team4_adapter.py | Solve cadence, command cache, diagnostics and continuous native pointing |
@@ -22,7 +25,7 @@
 | project3/campaign.py | Paired, resumable subprocess campaign runner (`--list`, `--smoke`, `--all`, `--final`) |
 | project3/analysis.py | Campaign aggregation (`episodes.csv`, `summary_by_case.json`, `comparison.md`) |
 | project3/nav_check.py | Multi-seed ESKF accuracy, 3σ coverage and 6-state NEES consistency check |
-| project3/evaluation.py | Fixed-epoch scoring, failures, runtime and separate native contact metadata |
+| project3/evaluation.py | Contact/path/runtime scoring and separate fixed-epoch comparison |
 | project3/generate_reference.py | Offline feasible integration fixture using the actual zero-order hold |
 | project3/reference_guidance.py | Diagnostic follower; not online optimization or ZEM/ZEV |
 | src/native/plant.cpp | Team 4 C++ physics, including explicitly selected point_mass drag |
@@ -40,7 +43,7 @@ python -m project3.native --method reference --navigation identity --output resu
 python -m project3.native --method optimization --check-config
 ```
 
-The check-config command resolves the setup without invoking guidance. Optimization is implemented; ZEM/ZEV requires its assigned implementation. Run:
+The check-config command resolves the setup without invoking guidance. Both laws are implemented; see [OPTIMIZATION.md](OPTIMIZATION.md) and [ZEM_ZEV.md](ZEM_ZEV.md). Run:
 
 ```console
 python -m project3.native --method optimization --navigation synthetic_eskf --output results/project3_optimization
@@ -55,13 +58,15 @@ The reference runner is a deterministic integration fixture with identity naviga
 
 See [OPTIMIZATION.md](OPTIMIZATION.md) for the implemented nonlinear formulation, settings, failure handling and runtime limits.
 
+Add `--time-policy optimized` to the optimization runner or benchmark to select duration before flight and terminate on actual contact. The default remains the unchanged 33 s fixed comparison. Use the original comparison configuration with `--time-policy fixed`; passing an optimized generated configuration with that flag is rejected.
+
 ## Alternative legacy solver inputs
 
 The shared model is nonlinear because of drag, changing mass and pressure. The minimum force norm is a nonconvex constraint. Choose a nonlinear formulation or explicit successive approximations; an SOCP solver status alone does not validate the original problem.
 
 Each entry point receives the resolved shared configuration as self.config and the immutable model/target as self.problem. Use those objects when validating a candidate; do not reload default parameters in a law.
 
-Use final mass maximization at the fixed absolute 33 s epoch. Never call a free-final-time wrapper or restart a 33 s horizon at every update.
+For the fixed comparison, maximize final mass at the absolute 33 s epoch. The separate optimized policy selects an absolute powered-phase epoch. Neither policy restarts a 33 s horizon on each update.
 
 ```python
 from project3.engine import legacy_lcvx_inputs

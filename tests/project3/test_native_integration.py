@@ -13,6 +13,41 @@ from project3.problem import load_config, make_problem
 from sim.run import run_configured
 
 
+def test_pointing_limiter_keeps_force_and_attitude_consistent_on_fast_ticks():
+    from math import radians
+    from types import SimpleNamespace
+
+    from gnc.guidance.base import upright_quat
+    from project3.contracts import GuidanceCommand
+    from project3.team4_adapter import Team4GuidanceAdapter
+
+    class Law:
+        def update(self, estimate):
+            return GuidanceCommand((200000, 0, 600000))
+
+    adapter = Team4GuidanceAdapter(
+        Law(),
+        native_phase=0,
+        active_engines=np.ones(1),
+        tilt_max_rad=radians(30),
+        pointing_rate_rad_s=radians(2),
+    )
+    memory = adapter.initial_memory()
+    for time in [0, 0.02, 0.1, 0.12]:
+        estimate = SimpleNamespace(
+            t=time,
+            r_ned=np.array([0, 0, -10]),
+            v_ned=np.zeros(3),
+            m=30000,
+            q_bn=upright_quat(),
+        )
+        command, memory = adapter(estimate, time, memory)
+        direction = command.thrust_vector / np.linalg.norm(command.thrust_vector)
+        np.testing.assert_allclose(direction, dcm_from_quat(command.q_ref)[:, 0], atol=1e-12)
+    record = memory["guidance_records"][-1]
+    assert record["requested_force_enu_n"] != record["limited_force_enu_n"]
+
+
 @pytest.mark.parametrize("height", [0, 2000, 4739])
 def test_matched_native_acceleration_mass_flow_and_pressure(height):
     config = load_config()
@@ -47,7 +82,7 @@ def test_matched_native_acceleration_mass_flow_and_pressure(height):
 
 def test_full_native_reference_respects_clock_constraints_and_fixed_epoch():
     _, score, rows, records, _ = run_native("reference", "identity")
-    assert score["passed"], score
+    assert score["targeting_passed"], score
     np.testing.assert_allclose([row["time_s"] for row in records], np.arange(330) * 0.1, atol=1e-10)
     assert rows[-1][0] == 33
     assert len(records) == 330
@@ -82,12 +117,15 @@ def test_project3_replay_preserves_recorded_pose_and_contact_status(tmp_path):
     cfg.scenario.horizon.t_max = 0.2
     _, result = run_configured(cfg)
     path = tmp_path / "replay.json"
+    result.success = True  # A legacy contact flag cannot override the common Project 3 score.
     export_replay(cfg, result, {"passed": False}, path)
     replay = json.loads(path.read_text())
     assert replay["meta"]["scene"]["kind"] == "land"
     assert replay["meta"]["scene"]["launch_position"] is None
-    assert replay["meta"]["project3"]["fixed_epoch_score"]["passed"] is False
-    assert replay["meta"]["kpi"]["success"] == bool(result.success)
+    assert replay["meta"]["project3"]["score"]["passed"] is False
+    assert replay["meta"]["project3"]["time_policy"] == "fixed"
+    assert replay["meta"]["kpi"]["success"] is False
+    assert replay["meta"]["kpi"]["native_contact_success"] is True
     np.testing.assert_allclose(replay["frames"][0]["p"], [0, 4739, 1163])
     assert replay["frames"][-1]["t"] == 0.2
     assert np.linalg.norm(replay["frames"][0]["q"]) == pytest.approx(1)

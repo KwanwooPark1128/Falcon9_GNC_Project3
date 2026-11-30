@@ -1,69 +1,18 @@
 # Workflow and responsibilities
 
-## Open questions: please answer soon
+## Integration decisions
 
-Raised by Philipp (integration and tests) on 2026-11-29. Write your answer and the date under the question.
+Both guidance implementations and the scenario framework are merged. Start with [HANDOFF.md](HANDOFF.md) for current commands, scoring and responsibilities. Earlier measurements in the plans refer to their stated commits and do not replace current validation.
 
-The numbers below come from temporary scripts on one laptop, run on commit `d8a238a` with `synthetic_eskf` navigation and seeds 0–19. The scripts are not in the repository, so treat the numbers as indicative ([details](PLAN_1_INTEGRATION.md#3-measured-status-read-before-writing-any-code)). ZEM/ZEV is not implemented yet and was not tested.
+| ID | Decision |
+|---|---|
+| D1 | Use the shared pointing adapter: limited force and attitude reference stay aligned. Initial optimization correction runs before flight without a flight-time deadline; online correction retains explicit budgets and fallback status. Audit repeatability rather than assuming bitwise equality. |
+| D2 | Preserve the 33 ± 0.01 s fixed comparison and require actual soft contact, position/speed/pose/path/mass limits and deadlines. Optimization's event-terminated policy is a separate experiment. |
+| D3 | Keep ideal auxiliary mass for the baseline and report that assumption. Existing mass-estimate-scale cases test errors without changing truth. |
+| D4 | Guidance owners retain their designed command margins. The common 30° actual-force cone and 5° contact-tilt limit remain unchanged. |
+| D5 | Both laws log raw_force_norm_n, saturated_min, saturated_max and saturated_tilt. ZEM/ZEV also logs its vector residuals, raw acceleration and raw force components. Values remain floats or strings. |
 
-| ID | For | Question | Holds up |
-|---|---|---|---|
-| D1 | Kwanwoo | How do we fix the pointing mismatch on `main`? | Final test campaign |
-| D2 | Kwanwoo | What counts as a successful landing? | Final test campaign and report |
-| D3 | Kwanwoo | May guidance keep receiving the true mass? | Navigation description |
-| D4 | Kwanwoo, Jaehyun | Who fixes the 30° tilt overshoot? | Passing results |
-| D5 | Jaehyun, Kwanwoo | Do you agree on these logged diagnostic names? | Logging and plots |
-
-### D1: Pointing mismatch (Kwanwoo)
-
-The adapter limits the attitude reference to 2 deg/s but passes the unlimited force direction to the allocator. With `synthetic_eskf`, the optimization law passed 0 of 20 runs and 5 of them diverged (up to 150 m and 265 m/s).
-
-The adapter change in `origin/fix/contact-aware-landing` (`c42631f`), applied on its own, removed the large misses (worst: 2.0 m, 1.9 m/s). It also causes tilt overshoot (D4), and nominal identity-navigation optimization then fails. The full branch also changes the tuning and the scoring; under it neither the reference follower nor optimization passed.
-
-The branch is also not repeatable (identity navigation, optimization, same seed): in one series of four `run_native` calls the trajectories differed by up to 1.97 m at matching times, in another series of six by 0.02 m. Its planner decides whether to iterate again from the elapsed time (`project3/realtime.py`), so reruns and paired comparisons depend on computer load.
-
-**Question:** do we merge the branch, or take only the adapter change and retune? Can the planner use a fixed iteration count?
-**Suggestion:** fix this on `main` before any final run. Merging is preferable once D2 is agreed.
-
-**Answer:** open
-
-### D2: Success criterion (Kwanwoo)
-
-The target is ground level with zero velocity at 33 s, the run ends at first contact, and the time tolerance is 0.01 s. With only the adapter change, all 40 runs (two methods, 20 seeds) ended within 2 m and 2 m/s, but 1 passed; 27 touched down early, by up to about 0.23 s.
-
-**Question:** do we keep the fixed time ±0.01 s, also require real contact (as `c42631f` does), or widen the time window?
-**Suggestion:** keep the current official rule until we change it here, and report position, speed, timing and contact separately.
-
-**Answer:** open
-
-### D3: Mass estimate (Kwanwoo)
-
-Navigation copies the true mass to guidance and allocation; it is not estimated.
-
-**Question:** is that acceptable for the baseline?
-**Suggestion:** yes, stated as an assumption, plus one test case with a wrong mass estimate (±1%).
-
-**Answer:** open
-
-### D4: Tilt overshoot (Kwanwoo, Jaehyun)
-
-With the adapter change, actual thrust tilt exceeds the 30° limit by 0.07–1.6° in many runs, which fails the `thrust_tilt` check.
-
-**Question:** who adds the margin, and does it apply to both laws?
-**Suggestion:** each guidance owner handles it in their own planning or tracking limits; integration does not change the limit.
-
-**Answer:** open
-
-### D5: Diagnostic names (Jaehyun, Kwanwoo)
-
-Diagnostics may only be `float` or `str` values. For comparable logs and plots:
-
-- **ZEM/ZEV:** `tgo_s`, `zem_e_m`, `zem_n_m`, `zem_u_m`, `zev_e_mps`, `zev_n_mps`, `zev_u_mps`, `raw_force_norm_n`, `saturated_min`, `saturated_max`, `saturated_tilt` (the last three 0 or 1).
-- **Optimization:** the existing keys plus `raw_force_norm_n`, `saturated_min`, `saturated_max`, `saturated_tilt`.
-
-**Question:** can you log these names?
-
-**Answer:** open
+Optimization reruns may differ slightly because of numerical solves and explicit wall-clock failures. Standalone/campaign parity uses the existing independent-check tolerances (0.05 m position and 0.02 m/s velocity), and every score check must agree except measured deadline status. Exact trajectory differences remain visible in the repeatability audit.
 
 ## Shared starting point
 

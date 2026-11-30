@@ -5,21 +5,65 @@
   "planning_tilt_deg": 25,
   "planning_slew_deg_s": 1.8,
   "position_gains_s2": [
-    0.1,
-    0.1,
+    0.02,
+    0.02,
     1
   ],
   "velocity_gains_s1": [
-    0.6,
-    0.6,
+    0.2,
+    0.2,
     4
   ],
   "maximum_iterations": 500,
   "solver_tolerance": 1e-08,
   "smoothness_weight": 1e-06,
   "correction_knots": 12,
-  "correction_trust_region": 0.01,
+  "correction_trust_region": 0.03,
   "qp_regularization": 0.05,
-  "qp_time_limit_s": 0.035,
-  "correction_reserve_fraction": 0.9
+  "qp_time_limit_s": 0.015,
+  "correction_reserve_fraction": 0.9,
+  "terminal_vertical_hold_s": 4,
+  "correction_vertical_hold_s": 4,
+  "correction_tilt_deg": 25,
+  "terminal_tracking_ramp_s": 4,
+  "terminal_position_gains_s2": [
+    0.1,
+    0.1,
+    1
+  ],
+  "terminal_velocity_gains_s1": [
+    0.6,
+    0.6,
+    4
+  ],
+  "vertical_position_uncertainty_scale_m": 0.25,
+  "vertical_velocity_uncertainty_scale_mps": 0.1,
+  "tracking_tilt_deg": 25,
+  "terminal_tracking_lead_s": 8,
+  "planning_budget_s": 0.075,
+  "online_time_step_s": 0.2,
+  "optimized_time": {
+    "correction_reserve_fraction": 0.9,
+    "correction_vertical_hold_s": 4.0,
+    "online_time_step_s": 0.2,
+    "elastic_terminal_weights": [
+      100,
+      100,
+      1000,
+      1000,
+      1000,
+      1000
+    ],
+    "online_terminal_position_tolerance_m": 0.2,
+    "online_terminal_speed_tolerance_mps": 0.2,
+    "online_terminal_height_fraction": 0.25,
+    "minimum_correction_reserve_fraction": 0.5,
+    "correction_tilt_deg": 26,
+    "tracking_tilt_deg": 26
+  },
+  "coast_energy_fraction": 0.25,
+  "terminal_shooting_iterations": 20,
+  "terminal_confidence_sigma": 2.0,
+  "planning_angular_acceleration_deg_s2": 0.5,
+  "pointing_acceleration_weight": 0.01
 }

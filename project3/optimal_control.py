@@ -31,7 +31,7 @@ class Plan:
         return self.forces[index].copy(), state
 
 
-def solve_plan(config, settings, estimate, seed):
+def solve_plan(config, settings, estimate, seed, *, duration_bounds=None):
     started = perf_counter()
     problem = make_problem(config)
     step = config["comparison"]["guidance_period_s"]
@@ -51,12 +51,25 @@ def solve_plan(config, settings, estimate, seed):
         raise PlanningError("Invalid optimization tracking reserves")
 
     opti = ca.Opti()
+    duration = problem.time_to_go_s(estimate)
+    if duration_bounds is not None:
+        duration = opti.variable()
+        opti.subject_to(opti.bounded(duration_bounds[0], duration, duration_bounds[1]))
+        opti.set_initial(duration, problem.time_to_go_s(estimate))
+    planning_step = duration / count if duration_bounds is not None else step
     x = opti.variable(7, count + 1)
-    u = opti.variable(3, count)
+    magnitudes = opti.variable(1, count)
+    angles = opti.variable(2, count)
+    axes = ca.vertcat(ca.tan(angles), ca.DM.ones(1, count))
+    directions = axes / ca.repmat(ca.sqrt(ca.sum1(axes * axes)), 3, 1)
+    u = ca.repmat(magnitudes, 3, 1) * directions
     physical_x = ca.repmat(ca.DM(scale), 1, count + 1) * x
-    propagate = make_step(problem.model, step)
+    propagate = make_step(problem.model, None if duration_bounds is not None else step)
     mapped = propagate.map(count)
-    following = mapped(physical_x[:, :-1], force_scale * u)
+    if duration_bounds is None:
+        following = mapped(physical_x[:, :-1], force_scale * u)
+    else:
+        following = mapped(physical_x[:, :-1], force_scale * u, ca.repmat(planning_step, 1, count))
     opti.subject_to(x[:, 1:] == following / ca.repmat(ca.DM(scale), 1, count))
     initial = np.r_[estimate.position_enu_m, estimate.velocity_enu_mps, estimate.mass_kg]
     opti.subject_to(x[:, 0] == initial / scale)
@@ -67,20 +80,29 @@ def solve_plan(config, settings, estimate, seed):
     )
     opti.subject_to(x[5, :] <= 0)
     opti.subject_to(opti.bounded(problem.model.minimum_mass_kg / scale[6], x[6, :], 1))
-    magnitudes = ca.sqrt(ca.sum1(u * u))
     opti.subject_to(opti.bounded(lower / force_scale, magnitudes, upper / force_scale))
-    opti.subject_to(u[2, :] >= cos(radians(tilt)) * magnitudes)
-    directions = u / ca.repmat(magnitudes, 3, 1)
+    opti.subject_to(directions[2, :] >= cos(radians(tilt)))
+    opti.subject_to(opti.bounded(-radians(tilt), angles, radians(tilt)))
+    vertical_count = round(settings.get("terminal_vertical_hold_s", 0.0) / step)
+    if vertical_count:
+        opti.subject_to(angles[:, -min(vertical_count, count) :] == 0)
     if count > 1:
         opti.subject_to(
-            ca.sum1(directions[:, 1:] * directions[:, :-1]) >= cos(radians(slew) * step)
+            ca.sum1(directions[:, 1:] * directions[:, :-1]) >= ca.cos(radians(slew) * planning_step)
         )
+    if count > 2 and config["time"].get("policy") == "optimized":
+        acceleration = angles[:, 2:] - 2 * angles[:, 1:-1] + angles[:, :-2]
+        bound = radians(settings["planning_angular_acceleration_deg_s2"]) * planning_step**2
+        opti.subject_to(opti.bounded(-bound, ca.vec(acceleration), bound))
+        opti.subject_to(angles[:, 1] == angles[:, 0])
     smoothness = ca.sumsqr(u[:, 1:] - u[:, :-1])
     opti.minimize(-x[6, -1] + settings["smoothness_weight"] * smoothness)
 
     samples = [seed.sample(float(time)) for time in times]
     opti.set_initial(x, np.array([sample[1] for sample in samples]).T / scale[:, None])
-    opti.set_initial(u, np.array([sample[0] for sample in samples[:-1]]).T / force_scale)
+    seed_forces = np.array([sample[0] for sample in samples[:-1]])
+    opti.set_initial(magnitudes, np.linalg.norm(seed_forces, axis=1).reshape(1, -1) / force_scale)
+    opti.set_initial(angles, np.arctan2(seed_forces[:, :2], seed_forces[:, 2, None]).T)
     opti.solver(
         "ipopt",
         {"expand": True, "print_time": False},
@@ -97,11 +119,28 @@ def solve_plan(config, settings, estimate, seed):
     except RuntimeError as error:
         raise PlanningError(opti.stats().get("return_status", "Solver failed")) from error
     forces = np.asarray(solution.value(u)).reshape(3, count).T * force_scale
+    if duration_bounds is not None:
+        selected_duration = float(solution.value(duration))
+        times = np.linspace(estimate.time_s, estimate.time_s + selected_duration, count + 1)
+        states = np.asarray(solution.value(physical_x)).T
+        rows = np.column_stack([times, states, np.vstack([forces, forces[-1]])])
+        return Plan(
+            times,
+            forces,
+            rows,
+            {
+                "solver_status": opti.stats()["return_status"],
+                "continuous_duration_s": selected_duration,
+                "predicted_fuel_kg": float(estimate.mass_kg - states[-1, 6]),
+                "search_seed_only": True,
+            },
+        )
     metrics, rows = check_candidate(config, estimate, times, forces)
     if not metrics["accepted"]:
         failed = ", ".join(name for name, passed in metrics["checks"].items() if not passed)
         raise PlanningError("Nonlinear rollout rejected: " + failed)
     diagnostics = {
+        "planned_terminal_time_s": float(times[-1]),
         "solver_status": opti.stats()["return_status"],
         "iterations": int(opti.stats()["iter_count"]),
         "plan_time_s": perf_counter() - started,

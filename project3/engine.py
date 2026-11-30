@@ -55,14 +55,17 @@ def legacy_lcvx_inputs(problem, estimate) -> dict:
     }
 
 
-def bounded_force(force, problem):
+def bounded_force(force, problem, *, maximum_tilt_deg=None):
     """Explicit magnitude/cone projection for a law's declared fallback policy."""
     from math import hypot, sqrt, tan
 
     east, north, up = map(float, force)
     horizontal = hypot(east, north)
     up = max(up, 1e-9)
-    maximum_horizontal = up * tan(radians(problem.maximum_thrust_tilt_deg))
+    tilt = problem.maximum_thrust_tilt_deg
+    if maximum_tilt_deg is not None:
+        tilt = min(tilt, maximum_tilt_deg)
+    maximum_horizontal = up * tan(radians(tilt))
     if horizontal > maximum_horizontal:
         ratio = maximum_horizontal / horizontal
         east, north = east * ratio, north * ratio

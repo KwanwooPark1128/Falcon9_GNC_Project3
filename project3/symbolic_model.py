@@ -3,9 +3,12 @@
 import casadi as ca
 
 
-def make_step(model, step_s):
+def make_step(model, step_s=None):
     state = ca.SX.sym("state", 7)
     force = ca.SX.sym("force", 3)
+    variable_step = step_s is None
+    if variable_step:
+        step_s = ca.SX.sym("step_s")
 
     def rates(x):
         altitude, velocity, mass = x[2], x[3:6], x[6]
@@ -32,4 +35,5 @@ def make_step(model, step_s):
     k3 = rates(state + step_s * k2 / 2)
     k4 = rates(state + step_s * k3)
     following = state + step_s * (k1 + 2 * k2 + 2 * k3 + k4) / 6
-    return ca.Function("powered_step", [state, force], [following])
+    inputs = [state, force, step_s] if variable_step else [state, force]
+    return ca.Function("powered_step", inputs, [following])
