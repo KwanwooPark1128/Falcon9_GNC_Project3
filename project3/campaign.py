@@ -13,8 +13,10 @@ import argparse
 import json
 import os
 import platform
+import random
 import subprocess
 import sys
+import tempfile
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -404,6 +406,114 @@ def run_campaign(
     return meta
 
 
+def verify_repeatability(
+    campaign_dir: Path,
+    sample_count: int = 5,
+    *,
+    t_max: float | None = None,
+) -> dict:
+    """Rerun a deterministic sample of completed episodes serially and compare trajectories/levels.
+
+    Guards against wall-clock non-determinism (Plan 1 INT-8, Plan 2 §6.3).
+    """
+    import numpy as np
+
+    from .metrics import episode_row
+
+    campaign_dir = Path(campaign_dir)
+    completed_dirs: list[Path] = []
+    for manifest_path in sorted(campaign_dir.rglob("manifest.json")):
+        ep_dir = manifest_path.parent
+        summary_path = ep_dir / "summary.json"
+        if not summary_path.exists():
+            continue
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+        if summary.get("outcome") == "completed" and (ep_dir / "series.npz").exists():
+            completed_dirs.append(ep_dir)
+
+    if not completed_dirs:
+        raise ValueError(f"No completed episodes found under {campaign_dir}")
+
+    n = min(max(1, int(sample_count)), len(completed_dirs))
+    rng = random.Random(0)
+    chosen = sorted(rng.sample(completed_dirs, n))
+
+    results: list[dict] = []
+    exact_matches = 0
+    level_flips = 0
+    with tempfile.TemporaryDirectory(prefix="p3_repeat_") as tmp:
+        tmp_root = Path(tmp)
+        for idx, ep_dir in enumerate(chosen):
+            manifest = json.loads((ep_dir / "manifest.json").read_text(encoding="utf-8"))
+            spec = EpisodeSpec(**manifest["spec"])
+            rerun_dir = tmp_root / f"ep_{idx}"
+            outcome = _run_episode_subprocess(
+                spec, rerun_dir, full_logs=False, workers=1, t_max=t_max
+            )
+            orig_row = episode_row(ep_dir)
+            rerun_row = episode_row(rerun_dir)
+
+            max_pos_diff_m = None
+            exact = False
+            if outcome == "completed":
+                orig_s = np.load(ep_dir / "series.npz")
+                rerun_s = np.load(rerun_dir / "series.npz")
+                if orig_s["r"].shape == rerun_s["r"].shape:
+                    max_pos_diff_m = float(
+                        np.max(np.linalg.norm(orig_s["r"] - rerun_s["r"], axis=1))
+                    )
+                    exact = bool(
+                        np.array_equal(orig_s["t"], rerun_s["t"])
+                        and np.array_equal(orig_s["r"], rerun_s["r"])
+                        and np.array_equal(orig_s["v"], rerun_s["v"])
+                    )
+                else:
+                    max_pos_diff_m = float("inf")
+
+            flipped_levels = [
+                lvl
+                for lvl in ("official_pass", "terminal_ok", "diverged")
+                if orig_row.get(lvl) != rerun_row.get(lvl)
+            ]
+            flipped = bool(flipped_levels)
+            deadline_only = (
+                flipped_levels == ["official_pass"]
+                and orig_row.get("check_guidance_deadline")
+                != rerun_row.get("check_guidance_deadline")
+            )
+            if exact:
+                exact_matches += 1
+            if flipped:
+                level_flips += 1
+            results.append(
+                {
+                    "case_id": spec.case_id,
+                    "method": spec.method,
+                    "seed": spec.seed,
+                    "rerun_outcome": outcome,
+                    "exact_trajectory_match": exact,
+                    "max_position_diff_m": max_pos_diff_m,
+                    "level_flipped": flipped,
+                    "flipped_levels": flipped_levels,
+                    "deadline_only_flip": deadline_only,
+                }
+            )
+
+    report = {
+        "schema": 1,
+        "campaign": campaign_dir.name,
+        "checked": n,
+        "exact_matches": exact_matches,
+        "level_flips": level_flips,
+        "all_exact": exact_matches == n,
+        "episodes": results,
+    }
+    (campaign_dir / "repeatability_check.json").write_text(
+        json.dumps(_finite(report), indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    )
+    return report
+
+
 def format_case_list(cases: dict[str, dict]) -> str:
     """Format human-readable --list output with group and --all totals."""
     lines = []
@@ -452,6 +562,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--full-logs", action="store_true", help="Write full telemetry and resolved configs."
     )
     parser.add_argument(
+        "--verify-serial",
+        type=int,
+        default=None,
+        metavar="N",
+        help="Rerun N sampled completed episodes serially to audit repeatability.",
+    )
+    parser.add_argument(
         "--output-root",
         type=Path,
         default=DEFAULT_OUTPUT_ROOT,
@@ -474,6 +591,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.name:
         parser.error("--name is required unless --list is given")
+
+    if args.verify_serial is not None:
+        report = verify_repeatability(args.output_root / args.name, args.verify_serial)
+        print(json.dumps(_finite(report), indent=2))
+        return 0 if report["level_flips"] == 0 else 1
 
     if args.final:
         check_final_preconditions(seed_override=args.seeds is not None)

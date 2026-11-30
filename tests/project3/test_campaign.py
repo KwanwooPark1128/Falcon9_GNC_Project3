@@ -16,6 +16,7 @@ from project3.campaign import (
     physical_cpu_count,
     run_campaign,
     select_tasks,
+    verify_repeatability,
 )
 from project3.cases import expand, load_cases
 from project3.episode import EpisodeSpec
@@ -166,3 +167,14 @@ def test_cli_list_exit_zero():
     assert proc.returncode == 0
     assert "Total cases: 140" in proc.stdout
     assert "1448" in proc.stdout
+
+
+def test_verify_repeatability_exact(tmp_path):
+    cases = load_cases()
+    tasks = select_tasks(cases, ["reference"], case_ids=["A_eskf"], seed_range=(0, 2))
+    run_campaign("rep", tasks, output_root=tmp_path, workers=1, t_max=0.5)
+    report = verify_repeatability(tmp_path / "rep", sample_count=2, t_max=0.5)
+    assert report["checked"] == 2
+    assert report["all_exact"] is True
+    assert report["level_flips"] == 0
+    assert (tmp_path / "rep" / "repeatability_check.json").exists()

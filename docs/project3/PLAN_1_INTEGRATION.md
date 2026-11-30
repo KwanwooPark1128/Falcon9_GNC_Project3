@@ -189,6 +189,16 @@ The code is the specification: [episode.py](starter/episode.py). In short:
 | ZEM/ZEV (Jaehyun) | `tgo_s`, `zem_e_m`, `zem_n_m`, `zem_u_m`, `zev_e_mps`, `zev_n_mps`, `zev_u_mps`, `raw_force_norm_n`, `saturated_min`, `saturated_max`, `saturated_tilt` (0/1) |
 | Optimization (Kwanwoo) | Existing set, plus `raw_force_norm_n` and the three saturation flags |
 
+### 6.5 Integration hardening (adapted 2026-11-30)
+
+Critical review of the initial Plan 1 design identified five high-value gaps that are addressed directly in the integration layer without changing any restricted file:
+
+1. **Direct no-truth-leakage proof (INT-2):** Add an explicit closed-loop test asserting that at every guidance epoch `g_est_r == nav_est_r` and `g_est_v == nav_est_v` (within floating-point tolerance) while `g_est_r != nav_truth_r`, proving guidance never sees hidden truth position/velocity.
+2. **Attitude estimation error logging (INT-6, INT-7):** Because the ESKF attitude estimate drives the 20 ms PD attitude controller, record `nav_att_err_deg` (body-attitude rotation error between `estimate.q_bn` and `truth.q_bn`) in `series.npz`, expose `nav_attitude_rmse_deg` and `nav_attitude_end_deg` in `metrics.py`, and report/plot it in `nav_check.py`.
+3. **Configurable navigation check + INS-only vs. ESKF comparison (INT-6):** Allow `project3.nav_check --case <ID>` (default `A_eskf`, e.g., `C_bias_random` to verify consistency when IMU biases vary across seeds rather than sharing the fixed YAML bias) and `--ins-comparison` to generate the offline INS-only vs. ESKF comparison via `validation.navigation.write_navigation_comparison`.
+4. **Built-in serial repeatability audit (INT-8):** Add `python -m project3.campaign --verify-serial N --name NAME` to deterministically sample `N` completed episodes from an existing campaign, rerun them serially (`workers=1`), and report exact trajectory agreement plus any L1/L2/L4 flips — guarding against wall-clock non-determinism (such as `c42631f`).
+5. **Self-activating ZEM/ZEV contract test (INT-9):** Add a contract test that verifies `not_implemented` handling today and automatically runs full INT-1/INT-2/INT-8 parity checks as soon as `project3/zem_zev.py` is implemented.
+
 ## 7. Work order
 
 The detailed cards are in [starter/README.md §5](starter/README.md#5-task-cards).

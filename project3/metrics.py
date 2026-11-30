@@ -208,11 +208,20 @@ def episode_row(directory):
         nees_cov = float(np.mean((nees >= NEES_CHI2_6_LO) & (nees <= NEES_CHI2_6_HI)))
     else:
         nees_cov = None
+    if "nav_att_err_deg" in data:
+        att_err = data["nav_att_err_deg"]
+        att_rmse = float(np.sqrt(np.mean(att_err**2)))
+        att_end = float(att_err[-1])
+    else:
+        att_rmse = None
+        att_end = None
     row.update(
         nav_position_rmse_m=float(np.sqrt(np.mean(nav_r**2))),
         nav_position_end_m=float(nav_r[-1]),
         nav_speed_rmse_mps=float(np.sqrt(np.mean(nav_v**2))),
         nav_speed_end_mps=float(nav_v[-1]),
+        nav_attitude_rmse_deg=att_rmse,
+        nav_attitude_end_deg=att_end,
         nav_nees_coverage=nees_cov,
     )
     return row

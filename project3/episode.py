@@ -315,6 +315,12 @@ def _series(output):
     for key, source in (("truth", history.truth), ("est", history.estimate)):
         data[f"nav_{key}_r"] = np.asarray(source.r_ned)[:, enu] * sign
         data[f"nav_{key}_v"] = np.asarray(source.v_ned)[:, enu] * sign
+    q_truth = np.asarray(history.truth.q_bn, float)
+    q_est = np.asarray(history.estimate.q_bn, float)
+    q_truth_n = q_truth / np.maximum(np.linalg.norm(q_truth, axis=1, keepdims=True), 1e-12)
+    q_est_n = q_est / np.maximum(np.linalg.norm(q_est, axis=1, keepdims=True), 1e-12)
+    q_dot = np.clip(np.abs(np.sum(q_truth_n * q_est_n, axis=1)), 0.0, 1.0)
+    data["nav_att_err_deg"] = np.degrees(2.0 * np.arccos(q_dot))
     if output.covariance:
         times = np.array([t for t, _ in output.covariance])
         matrices = np.array([p for _, p in output.covariance])

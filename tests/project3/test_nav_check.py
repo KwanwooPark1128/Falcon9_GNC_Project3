@@ -49,12 +49,23 @@ def test_evaluate_nav_runs_synthetic_consistency(tmp_path):
 
 
 def test_run_nav_check_short(tmp_path):
-    report = run_nav_check(n_seeds=2, output_dir=tmp_path, t_max=1.0)
+    report = run_nav_check(
+        n_seeds=2,
+        output_dir=tmp_path,
+        case_id="C_bias_random",
+        ins_comparison=True,
+        t_max=1.0,
+    )
     assert (tmp_path / "nav_report.json").exists()
     assert (tmp_path / "nav_errors.png").exists()
     assert (tmp_path / "nav_nees.png").exists()
+    assert (tmp_path / "nav_attitude.png").exists()
+    assert (tmp_path / "ins_vs_eskf" / "navigation_comparison.json").exists()
     loaded = json.loads((tmp_path / "nav_report.json").read_text(encoding="utf-8"))
+    assert loaded["case_id"] == "C_bias_random"
     assert loaded["n_seeds"] == 2
+    assert loaded["aggregate"]["attitude_rmse_deg"]["median"] >= 0.0
+    assert "ins_vs_eskf_offline" in loaded
     assert loaded["aggregate"]["mean_nees_across_seeds"]["common_epochs"] > 50
     assert report["per_seed"][0]["position_norm"]["rmse_m"] == pytest.approx(
         loaded["per_seed"][0]["position_norm"]["rmse_m"]

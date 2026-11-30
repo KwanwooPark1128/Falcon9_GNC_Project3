@@ -142,3 +142,51 @@ def test_case_expansion_is_paired_and_reproducible():
 def test_wilson_interval():
     assert wilson(0, 10) == (0.0, pytest.approx(0.2775, abs=1e-4))
     assert wilson(5, 10) == (pytest.approx(0.2366, abs=1e-4), pytest.approx(0.7634, abs=1e-4))
+
+
+def test_guidance_receives_navigation_estimate_never_truth(tmp_path):
+    """Direct INT-2 proof: guidance inputs match ESKF estimate, not truth, at every tick."""
+    out = run(seed=3, t_max=2.0)
+    write_episode(out, tmp_path)
+    data = np.load(tmp_path / "series.npz")
+    nav_t = data["nav_t"]
+    g_t = data["g_t"]
+    idx = np.searchsorted(nav_t, g_t)
+    # Every guidance tick aligns with a navigation epoch.
+    np.testing.assert_allclose(nav_t[idx], g_t, atol=1e-9)
+    np.testing.assert_allclose(data["g_est_r"], data["nav_est_r"][idx], atol=1e-9)
+    np.testing.assert_allclose(data["g_est_v"], data["nav_est_v"][idx], atol=1e-9)
+    # Estimate differs genuinely from truth under ESKF (proves truth is not leaking).
+    diff_from_truth = np.linalg.norm(data["g_est_r"] - data["nav_truth_r"][idx], axis=1)
+    assert float(diff_from_truth.max()) > 0.1
+
+
+def test_attitude_estimation_error_logged(tmp_path):
+    out_id = run(navigation="identity", seed=0, t_max=0.5)
+    out_eskf = run(navigation="synthetic_eskf", seed=3, t_max=1.0)
+    write_episode(out_id, tmp_path / "id")
+    write_episode(out_eskf, tmp_path / "eskf")
+
+    row_id = episode_row(tmp_path / "id")
+    row_eskf = episode_row(tmp_path / "eskf")
+    assert row_id["nav_attitude_rmse_deg"] == pytest.approx(0.0, abs=1e-6)
+    assert row_eskf["nav_attitude_rmse_deg"] > 0.0
+    assert row_eskf["nav_attitude_end_deg"] >= 0.0
+
+
+def test_zem_zev_contract_self_activating(tmp_path):
+    """Verifies not_implemented today; auto-checks INT-1/INT-2/INT-8 once zem_zev.py lands."""
+    spec = EpisodeSpec("zem_zev", "synthetic_eskf", 0, case_id="A_eskf")
+    out1 = run_episode(spec, t_max=1.0)
+    if out1.outcome == "not_implemented":
+        write_episode(out1, tmp_path / "ni")
+        row = episode_row(tmp_path / "ni")
+        assert row["outcome"] == "not_implemented"
+        return
+    assert out1.outcome == "completed", out1.error
+    out2 = run_episode(spec, t_max=1.0)
+    assert np.array_equal(out1.result.r_ned, out2.result.r_ned)
+    write_episode(out1, tmp_path / "ok")
+    data = np.load(tmp_path / "ok" / "series.npz")
+    idx = np.searchsorted(data["nav_t"], data["g_t"])
+    np.testing.assert_allclose(data["g_est_r"], data["nav_est_r"][idx], atol=1e-9)

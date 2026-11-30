@@ -85,3 +85,15 @@ Base commit: `4136ef2` (`main`).
   - `A_eskf` (seeds 0–19): `reference` 5/20 L1 pass, 20/20 L2 terminal_ok, 0 diverged, 13 early contacts (min 32.772 s); `optimization` 0/20 L1 pass, 15/20 L2 terminal_ok, 5 diverged (up to 150.02 m, 265.19 m/s), 17 early contacts, 19 runs with fallback ticks.
   - Updated `docs/project3/PLAN_1_INTEGRATION.md` (§3.1 and §8) and `docs/project3/CODE.md`.
 - **Open problems:** Team decisions D1–D5 in `docs/project3/DEVELOPMENT.md` remain open; Plan 2 tasks T5–T8 (figures, verification checklist, screening, final campaign) are next once ready.
+
+## Plan 1 Hardening (adapted 2026-11-30)
+
+- **Changes implemented (uncommitted on `integration_philipp`):**
+  1. Direct no-truth-leakage proof (`test_guidance_receives_navigation_estimate_never_truth` in `tests/project3/test_episode.py`).
+  2. Attitude estimation error logged in `series.npz` (`nav_att_err_deg`), `metrics.py` (`nav_attitude_rmse_deg`, `nav_attitude_end_deg`), and `nav_check.py` (`nav_attitude.png`).
+  3. `nav_check.py` extended with `--case <ID>` (e.g. `C_bias_random`) and `--ins-comparison` (offline INS-only vs. ESKF via `validation.navigation.write_navigation_comparison`).
+  4. `campaign.py` extended with `--verify-serial N` repeatability audit (`repeatability_check.json`, distinguishing `guidance_deadline`-only flips from physics/level flips).
+  5. Self-activating ZEM/ZEV contract test (`test_zem_zev_contract_self_activating`).
+- **Results (`nav_check --seeds 20 --ins-comparison --output results/nav_check`, commit `9a0bfe6`):**
+  - Closed-loop 20-seed attitude error: median RMSE 0.622 deg, end median 0.287 deg (max 0.797 deg).
+  - Offline INS-only vs. ESKF (seed 0): INS-only pos RMSE 101.49 m / vel RMSE 7.97 m/s / att RMSE 1.43 deg vs. ESKF pos RMSE 0.64 m / vel RMSE 0.070 m/s / att RMSE 0.58 deg; vertical-velocity 3σ coverage = 0.887 (reported as-is).

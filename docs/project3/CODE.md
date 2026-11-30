@@ -119,11 +119,13 @@ The integration fixture reserves 5% of the common force span and uses a 25° pla
 ```console
 python -m project3.campaign --list
 python -m project3.campaign --name smoke --smoke --methods reference optimization --workers 2
+python -m project3.campaign --name smoke --verify-serial 3
 python -m project3.analysis results/campaigns/smoke
-python -m project3.nav_check --seeds 20 --output results/nav_check
+python -m project3.nav_check --seeds 20 --ins-comparison --output results/nav_check
+python -m project3.nav_check --case C_bias_random --seeds 20 --output results/nav_check_bias
 ```
 
-`project3.campaign` runs each episode in an isolated child process with `OMP_NUM_THREADS=1` and `OPENBLAS_NUM_THREADS=1`, supports resumable runs, records crashes as `runtime_error`, and enforces clean git state with `--final`. `project3.analysis` aggregates completed and failed runs into `episodes.csv`, `summary_by_case.json`, and `comparison.md` (paired exact McNemar test and seeded bootstrap 95% CIs). `project3.nav_check` evaluates closed-loop ESKF accuracy, 3σ bounds, and 6-state NEES consistency across seeds.
+`project3.campaign` runs each episode in an isolated child process with `OMP_NUM_THREADS=1` and `OPENBLAS_NUM_THREADS=1`, supports resumable runs, records crashes as `runtime_error`, audits repeatability with `--verify-serial N`, and enforces clean git state with `--final`. `project3.analysis` aggregates completed and failed runs into `episodes.csv`, `summary_by_case.json`, and `comparison.md` (paired exact McNemar test and seeded bootstrap 95% CIs). `project3.nav_check` evaluates closed-loop ESKF position, velocity, and attitude accuracy, 3σ bounds, 6-state NEES consistency across seeds, and optional offline INS-only vs. ESKF comparison (`--ins-comparison`).
 
 
 ## 3D flight replay
