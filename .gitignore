@@ -30,3 +30,39 @@ docs/reference/*.pdf
 main.pdf
 report.pdf
 
+# for report:
+# LaTeX auxiliary files
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.synctex(busy)
+*.pdfsync
+# Bibliography & glossaries/acronyms
+*.bbl
+*.bcf
+*.blg
+*.run.xml
+*.acn
+*.acr
+*.alg
+*.glg
+*.glo
+*.gls
+*.ist
+# Index & misc
+*.idx
+*.ilg
+*.ind
+*.nav
+*.snm
+*.vrb
+*.xdv
+*.dvi
+
+

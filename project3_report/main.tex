@@ -1,0 +1,51 @@
+%%
+% Lightweight LaTeX template for scientific articles and reports.
+%
+% Based on the KOMA-Script class scrartcl (https://ctan.org/pkg/koma-script).
+% Additional class options are passed down to scrartcl.
+% Customize accent color, header text, and logo in template/settings.tex.
+%%
+
+
+\documentclass[
+  english,        % define the document language (english, german)
+  font=libertine, % define main text font (helvet, times, palatino, libertine)
+  onecolumn,      % use onecolumn or twocolumn layout
+]{template/style}
+
+\usepackage{acro}
+\input{content/acronyms}
+
+% load additional packages
+\usepackage{lipsum}
+\usepackage{booktabs}
+\usepackage{svg}
+
+
+% article metadata
+\title{Falcon9 Simulation}
+\subtitle{Topics in Aerospace Engineering}
+
+\author{Author1}
+\author{Author2}
+\author{Author3}
+\author{Author4}
+
+\date{\today}
+
+
+
+\begin{document}
+
+
+\maketitle
+
+% +++++ Main part
+\input{content/introduction}
+\input{content/chapter1}
+\input{content/chapter2}
+\input{content/chapter3}
+% add more chapters here
+
+
+\end{document}
