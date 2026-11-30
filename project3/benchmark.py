@@ -8,16 +8,27 @@ import platform
 from pathlib import Path
 
 from .native import run_native
+from .problem import DEFAULT_CONFIG
 
 
-def benchmark(repeats=3, navigation="identity", first_seed=0):
+def benchmark(
+    repeats=3,
+    navigation="identity",
+    first_seed=0,
+    *,
+    time_policy="fixed",
+    config_path=DEFAULT_CONFIG,
+):
     if repeats < 1:
         raise ValueError("At least one repetition is required")
     seeds = list(range(first_seed, first_seed + repeats))
-    runs = [run_native("optimization", navigation, seed)[1] for seed in seeds]
+    runs = [
+        run_native("optimization", navigation, seed, config_path, time_policy)[1] for seed in seeds
+    ]
     return {
         "passed": all(run["passed"] for run in runs),
         "navigation": navigation,
+        "time_policy": time_policy,
         "repetitions": repeats,
         "seeds": seeds,
         "contact_quality_passes": sum(run["contact_quality_passed"] for run in runs),
@@ -42,9 +53,17 @@ def main():
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--navigation", choices=["identity", "synthetic_eskf"], default="identity")
     parser.add_argument("--first-seed", type=int, default=0)
+    parser.add_argument("--time-policy", choices=["fixed", "optimized"], default="fixed")
+    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--output", type=Path, default=Path("results/realtime_benchmark.json"))
     args = parser.parse_args()
-    report = benchmark(args.repeats, args.navigation, args.first_seed)
+    report = benchmark(
+        args.repeats,
+        args.navigation,
+        args.first_seed,
+        time_policy=args.time_policy,
+        config_path=args.config,
+    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     print(json.dumps({key: value for key, value in report.items() if key != "runs"}, indent=2))

@@ -30,6 +30,15 @@ The reference command runs the **actual C++ plant, common attitude control and a
 
 The [optimization guidance](docs/project3/OPTIMIZATION.md) uses a nonlinear preflight plan, fast sequential QP corrections and trajectory tracking. [ZEM/ZEV](project3/zem_zev.py) remains Jaehyun's development entry point. Change only `--method` to select a law.
 
+To optimize the powered-phase duration and terminate on actual contact:
+
+```console
+python -m project3.native --method optimization --time-policy optimized --navigation synthetic_eskf --seed 0 --output results/optimized --replay
+python -m project3.benchmark --time-policy optimized --navigation synthetic_eskf --repeats 5 --first-seed 0 --output results/optimized_benchmark.json
+```
+
+The default `--time-policy fixed` preserves the 33 s comparison. Optimized mode retains the same initial state, sensors, physical constraints and touchdown limits; the 33 s comparison is reported separately. Time selection and initial planning run before the episode clock.
+
 ## Shared baseline
 
 Initial ENU position is (1163, 0, 4739) m, velocity (−137.078, 0, −288.846) m/s, mass 36,079 kg, and terminal epoch **33 s**. The interval comes from CRS-11 event annotations; it is a project-fixed comparison time, **not a published fuel-optimal time**. Reconstructed geometry and adopted vehicle parameters do not constitute exact flight telemetry.
@@ -38,7 +47,7 @@ Guidance runs every 0.1 s with zero-order-held force. Control runs every 0.02 s,
 
 ![Offline held-force feasibility check](artifacts/project3/reference_check.png)
 
-The [offline summary](artifacts/project3/reference_summary.json) verifies the held-force problem. The [native reference snapshot](artifacts/project3/native_reference_summary.json) records fixed-time targeting separately from native contact classification. Overall success also requires actual soft contact, upright pose and the fixed-time condition. The current optimization implementation has not passed all of these conditions with synthetic navigation.
+The [offline summary](artifacts/project3/reference_summary.json) verifies the held-force problem. The [native reference snapshot](artifacts/project3/native_reference_summary.json) records the original fixed-time fixture. Current scoring requires actual soft contact, position/speed/pose/path limits and the full guidance deadline. Fixed mode additionally requires contact at 33 ± 0.01 s; optimized mode requires an executed engine cutoff followed by contact. Historical fixed-time artifacts do not describe optimized-mode performance.
 
 The reference follower and its interior test trajectory are integration fixtures, not either submitted guidance law. No completed optimization/ZEM-ZEV comparison is claimed.
 

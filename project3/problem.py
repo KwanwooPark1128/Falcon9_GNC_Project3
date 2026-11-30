@@ -36,6 +36,22 @@ def load_config(path: str | Path = DEFAULT_CONFIG) -> dict:
     return config
 
 
+def planning_config(config, settings):
+    """Keep the ground-contact target separate from the powered-phase handoff."""
+    if config["time"].get("policy") != "optimized":
+        return config
+    from sim.contact import SOFT_SINK_MPS
+
+    model = config["model"]
+    gravity = model["gravity_mu_m3ps2"] / model["gravity_radius_m"] ** 2
+    fraction = settings["coast_energy_fraction"]
+    if not 0 < fraction < 1:
+        raise ValueError("Coast energy fraction must be between zero and one")
+    target = list(config["target"]["position_enu_m"])
+    target[2] += fraction * SOFT_SINK_MPS**2 / (2 * gravity)
+    return {**config, "target": {**config["target"], "position_enu_m": target}}
+
+
 def make_problem(config: dict, initial_state: tuple[float, ...] | None = None) -> LandingProblem:
     """Use one conservative force envelope over the monotonic descent corridor."""
     require_ready(config)

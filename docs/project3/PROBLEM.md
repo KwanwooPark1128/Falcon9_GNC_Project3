@@ -2,7 +2,7 @@
 
 **A flight-informed comparison of terminal landing guidance using public CRS-11 data and Falcon 9 specifications.**
 
-Both laws use one initial state, target, powered interval, physical model and control/navigation pipeline. Simulator truth is used for scoring. The guidance input is the navigation estimate, with an explicitly ideal auxiliary mass estimate.
+The fixed comparison uses one initial state, target, 33 s powered interval, physical model and control/navigation pipeline. Simulator truth is used for scoring. The guidance input is the navigation estimate, with an explicitly ideal auxiliary mass estimate. Optimization also provides a separate event-terminated time-optimization policy, defined below.
 
 ## Boundary conditions
 
@@ -84,6 +84,16 @@ The fixture reserves 5% of the common force span and uses a 25° planning cone, 
 
 Offline/candidate numerical acceptance uses 0.05 m position, 0.02 m/s speed, 1 N force and 0.01 m ground tolerances. A 0.02 m/s numerical allowance is used for monotonic descent. Native performance scoring uses the separate 2 m / 2 m/s thresholds and fixed-epoch test. Signed residuals are retained; ground misses are not clamped.
 
-Overall Project 3 success requires both fixed-time targeting and actual safe contact. Reaching the terminal tolerance above ground does not prove physical touchdown. Early native contact does not satisfy the common fixed-epoch comparison. The inherited Team 4 contact thresholds (sink ≤ 2 m/s, horizontal speed ≤ 1 m/s, tilt ≤ 5°, angular rate ≤ 0.1 rad/s) are unchanged project assumptions in src/sim/contact.py, not certified Falcon 9 limits. The current optimization implementation has not passed this complete benchmark.
+Overall success in the fixed comparison requires both fixed-time targeting and actual safe contact. Reaching the terminal tolerance above ground does not prove physical touchdown. Early native contact does not satisfy the common fixed-epoch comparison. The inherited Team 4 contact thresholds (sink ≤ 2 m/s, horizontal speed ≤ 1 m/s, tilt ≤ 5°, angular rate ≤ 0.1 rad/s) are unchanged project assumptions in src/sim/contact.py, not certified Falcon 9 limits.
+
+## Optional optimized-time policy
+
+The initial state, ground target, sensors, positive powered-thrust floor, physical envelope and contact limits above are unchanged. Only the powered-phase duration and its termination policy differ. The original benchmark.json and its 33 s interval remain the default comparison case.
+
+Before flight, the optimizer searches duration along with the nonlinear powered trajectory, then independently validates neighboring 0.1 s grid durations. The selected duration is a locally computed result for this model, not a published Falcon 9 burn time or a global-optimality certificate. Source annotations still define the separate 33 s reference.
+
+The powered-phase target is zero velocity at height H = ¼vₗᵢₘ²/(2g) ≈ 0.050915 m, using the inherited vₗᵢₘ = 2 m/s contact limit and shared surface gravity. The factor ¼ is an explicit controller design reserve. It does not change the ground-contact target. Terminal shooting adjusts braking and checks a conservative coast-energy estimate using navigation uncertainty before scheduling cutoff. After cutoff, F = 0 and main-engine mass flow is zero; the positive thrust floor applies whenever the engine is on.
+
+Optimized-mode success requires actual soft contact, the same position/speed/pose/path/mass limits, an executed cutoff and each full guidance call within 0.1 s. Contact is observed for at most 1 s after cutoff; this is a simulation observation choice. The fixed 33 ± 0.01 s comparison is retained as a separate result and cannot be satisfied by substituting the cutoff time. See [OPTIMIZATION.md](OPTIMIZATION.md) for the algorithm and commands.
 
 See [offline evidence](../../artifacts/project3/reference_summary.json), [native fixture snapshot](../../artifacts/project3/native_reference_summary.json), [interface](INTERFACES.md) and [sources](SOURCES.md).

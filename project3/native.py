@@ -16,11 +16,15 @@ from .team4_config import common_overrides
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def compose_native_config(method="reference", navigation=None, seed=0, config_path=DEFAULT_CONFIG):
+def compose_native_config(
+    method="reference", navigation=None, seed=0, config_path=DEFAULT_CONFIG, time_policy="fixed"
+):
     from hydra import compose, initialize_config_dir
     from omegaconf import OmegaConf
 
-    config_path = Path(config_path).resolve()
+    from .time_selection import resolve_case
+
+    config_path = resolve_case(config_path, time_policy)
     common = load_config(config_path)
     navigation = navigation or common["comparison"]["navigation_model"]
     if method not in {"reference", "zem_zev", "optimization"}:
@@ -42,15 +46,19 @@ def compose_native_config(method="reference", navigation=None, seed=0, config_pa
     return cfg
 
 
-def run_native(method="reference", navigation=None, seed=0, config_path=DEFAULT_CONFIG):
+def run_native(
+    method="reference", navigation=None, seed=0, config_path=DEFAULT_CONFIG, time_policy="fixed"
+):
     from core.frames import dcm_from_quat
     from sim.run import run_configured
 
     from .evaluation import evaluate_episode
     from .frames import ned_to_enu
+    from .time_selection import resolve_case
 
+    config_path = resolve_case(config_path, time_policy)
     config = load_config(config_path)
-    cfg = compose_native_config(method, navigation, seed, config_path)
+    cfg = compose_native_config(method, navigation, seed, config_path, time_policy)
     bundle, result = run_configured(cfg)
     rows = []
     for i, time in enumerate(result.t):
@@ -65,8 +73,26 @@ def run_native(method="reference", navigation=None, seed=0, config_path=DEFAULT_
             )
         )
     records = result.aux["guidance_records"]
+    planned_time = config["time"]["duration_s"]
+    if config["time"].get("policy") == "optimized":
+        planned_time = next(
+            (
+                row["diagnostics"]["planned_terminal_time_s"]
+                for row in reversed(records)
+                if "planned_terminal_time_s" in row["diagnostics"]
+            ),
+            planned_time,
+        )
+    cutoff_time = next(
+        (row["scheduled_cutoff_s"] for row in records if row.get("scheduled_cutoff_s") is not None),
+        None,
+    )
+    scoring_config = {
+        **config,
+        "time": {**config["time"], "commanded_cutoff_time_s": cutoff_time},
+    }
     score = evaluate_episode(
-        config,
+        scoring_config,
         rows,
         records,
         native_contact={
@@ -88,7 +114,16 @@ def run_native(method="reference", navigation=None, seed=0, config_path=DEFAULT_
         config_sha256=data_digest(config),
         native_aero=bundle.meta["aero_model"],
         native_actuator=bundle.meta["actuator_model"],
+        time_policy=config["time"].get("policy", "fixed"),
+        planned_terminal_time_s=planned_time,
+        initial_planned_terminal_time_s=config["time"]["duration_s"],
+        commanded_cutoff_time_s=cutoff_time,
+        reference_terminal_time_s=config["time"].get(
+            "reference_duration_s", config["time"]["duration_s"]
+        ),
     )
+    if config["time"].get("policy") == "optimized":
+        score["time_selection"] = config["time"]["selection"]
     if result.navigation is not None:
         history = result.navigation
         score["final_navigation_error"] = {
@@ -117,6 +152,7 @@ def main():
     parser.add_argument("--navigation", choices=["identity", "synthetic_eskf"])
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+    parser.add_argument("--time-policy", choices=["fixed", "optimized"], default="fixed")
     parser.add_argument("--output", type=Path, default=ROOT / "results" / "project3")
     parser.add_argument("--check-config", action="store_true")
     parser.add_argument(
@@ -126,7 +162,9 @@ def main():
     from omegaconf import OmegaConf
 
     if args.check_config:
-        cfg = compose_native_config(args.method, args.navigation, args.seed, args.config)
+        cfg = compose_native_config(
+            args.method, args.navigation, args.seed, args.config, args.time_policy
+        )
         print(OmegaConf.to_yaml(cfg, resolve=True))
         return
     cfg, score, rows, records, result = run_native(
@@ -134,9 +172,12 @@ def main():
         args.navigation,
         args.seed,
         args.config,
+        args.time_policy,
     )
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
+    effective_problem = load_config(cfg.gnc.guidance.project3_config)
+    (output / "problem.json").write_text(json.dumps(effective_problem, indent=2), encoding="utf-8")
     (output / "resolved_config.yaml").write_text(
         OmegaConf.to_yaml(cfg, resolve=True), encoding="utf-8"
     )

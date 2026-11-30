@@ -122,7 +122,8 @@ def test_project3_replay_preserves_recorded_pose_and_contact_status(tmp_path):
     replay = json.loads(path.read_text())
     assert replay["meta"]["scene"]["kind"] == "land"
     assert replay["meta"]["scene"]["launch_position"] is None
-    assert replay["meta"]["project3"]["fixed_epoch_score"]["passed"] is False
+    assert replay["meta"]["project3"]["score"]["passed"] is False
+    assert replay["meta"]["project3"]["time_policy"] == "fixed"
     assert replay["meta"]["kpi"]["success"] is False
     assert replay["meta"]["kpi"]["native_contact_success"] is True
     np.testing.assert_allclose(replay["frames"][0]["p"], [0, 4739, 1163])

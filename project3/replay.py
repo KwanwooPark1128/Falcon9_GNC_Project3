@@ -11,7 +11,8 @@ def export_replay(cfg, result, score, path):
     document["meta"]["kpi"]["native_contact_success"] = bool(result.success)
     document["meta"]["kpi"]["success"] = bool(score["passed"])
     document["meta"]["project3"] = {
-        "fixed_epoch_score": score,
+        "score": score,
+        "time_policy": score.get("time_policy", "fixed"),
         "interpretation": (
             "Recorded simulation playback; targeting and physical contact are separate"
         ),

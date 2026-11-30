@@ -40,18 +40,21 @@ def check_candidate(config, estimate, times_s, forces_enu_n, *, step_s=0.01, bac
     if backend == "native":
         from _rlv_sim_native import rollout_point_mass
 
+        from .native_validation import profile_metrics as native_metrics
+
         rows = rollout_point_mass(
             asdict(problem.model),
             state,
             list(map(float, times_s)),
             [force for _, _, force in intervals],
             step_s,
-        ).tolist()
+        )
+        result = native_metrics(config, rows)
     elif backend == "python":
         rows = _python_rollout(state, intervals, step_s, problem.model)
+        result = profile_metrics(config, rows)
     else:
         raise ValueError("Unknown candidate rollout backend")
-    result = profile_metrics(config, rows)
     result["accepted"] = result["passed"]
     return result, rows
 

@@ -125,20 +125,39 @@ def profile_metrics(config: dict, rows: list[tuple], reference: bool = True) -> 
     last = rows[-1]
     position_error = math.dist(last[1:4], problem.target_position_enu_m)
     velocity_error = math.dist(last[4:7], problem.target_velocity_enu_mps)
-    magnitudes = [math.sqrt(sum(x * x for x in row[8:11])) for row in rows]
+    coast_allowed = not reference and config["time"].get("policy") == "optimized"
+    cutoff_time = config["time"].get("commanded_cutoff_time_s")
+    engine_rows = [
+        row
+        for row in rows
+        if not (
+            coast_allowed
+            and cutoff_time is not None
+            and row[0] >= cutoff_time - 1e-9
+            and sum(x * x for x in row[8:11]) < 1e-12
+        )
+    ]
+    magnitudes = [math.sqrt(sum(x * x for x in row[8:11])) for row in engine_rows]
     tilts = [
         math.degrees(math.acos(max(-1.0, min(1.0, row[10] / magnitude))))
         if magnitude > 0
         else 180.0
-        for row, magnitude in zip(rows, magnitudes, strict=True)
+        for row, magnitude in zip(engine_rows, magnitudes, strict=True)
     ]
     common_violation = max(
-        max(problem.thrust_min_n - value, value - problem.thrust_max_n, 0.0) for value in magnitudes
+        (
+            max(problem.thrust_min_n - value, value - problem.thrust_max_n, 0.0)
+            for value in magnitudes
+        ),
+        default=0.0,
     )
     physical_violation = max(
-        max(low - value, value - high, 0.0)
-        for row, value in zip(rows, magnitudes, strict=True)
-        for low, high in [physical_thrust_bounds(row[3], problem.model)]
+        (
+            max(low - value, value - high, 0.0)
+            for row, value in zip(engine_rows, magnitudes, strict=True)
+            for low, high in [physical_thrust_bounds(row[3], problem.model)]
+        ),
+        default=0.0,
     )
     ground_tolerance = limits["ground_tolerance_m"]
     checks = {
@@ -146,7 +165,7 @@ def profile_metrics(config: dict, rows: list[tuple], reference: bool = True) -> 
         "terminal_velocity": velocity_error <= velocity_tolerance,
         "common_thrust_bounds": common_violation <= limits["constraint_tolerance_n"],
         "physical_thrust_bounds": physical_violation <= limits["constraint_tolerance_n"],
-        "thrust_tilt": max(tilts) <= problem.maximum_thrust_tilt_deg + 1e-6,
+        "thrust_tilt": max(tilts, default=0.0) <= problem.maximum_thrust_tilt_deg + 1e-6,
         "above_ground": min(row[3] for row in rows) >= -ground_tolerance,
         "below_start_altitude": max(row[3] for row in rows) <= rows[0][3] + ground_tolerance,
         "monotonic_descent": max(row[6] for row in rows)
@@ -161,9 +180,9 @@ def profile_metrics(config: dict, rows: list[tuple], reference: bool = True) -> 
         "terminal_state_enu_si": list(last[1:8]),
         "fuel_used_kg": rows[0][7] - last[7],
         "minimum_altitude_m": min(row[3] for row in rows),
-        "thrust_minimum_n": min(magnitudes),
-        "thrust_maximum_n": max(magnitudes),
-        "maximum_thrust_tilt_deg": max(tilts),
+        "thrust_minimum_n": min(magnitudes, default=0.0),
+        "thrust_maximum_n": max(magnitudes, default=0.0),
+        "maximum_thrust_tilt_deg": max(tilts, default=0.0),
         "common_bound_violation_n": common_violation,
         "physical_bound_violation_n": physical_violation,
         "interpretation": (
