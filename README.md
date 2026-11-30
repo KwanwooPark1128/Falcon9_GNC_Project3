@@ -28,7 +28,7 @@ python -m project3.native --method optimization --check-config
 
 The reference command runs the **actual C++ plant, common attitude control and allocation** with a diagnostic reference follower. Identity navigation is an explicit deterministic integration check. Select `--navigation synthetic_eskf` for Team 4's IMU/GNSS/radar and ESKF pipeline.
 
-The [optimization guidance](docs/project3/OPTIMIZATION.md) uses a nonlinear preflight plan, fast sequential QP corrections and trajectory tracking. [ZEM/ZEV](project3/zem_zev.py) remains Jaehyun's development entry point. Change only `--method` to select a law.
+The [optimization guidance](docs/project3/OPTIMIZATION.md) uses a nonlinear preflight plan, fast sequential QP corrections and trajectory tracking. [ZEM/ZEV guidance](docs/project3/ZEM_ZEV.md) uses fixed-epoch ZEM/ZEV feedback with drag feedforward and explicit saturation. Change only `--method` to select a law.
 
 ## Shared baseline
 

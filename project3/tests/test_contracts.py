@@ -141,8 +141,8 @@ class CommonCaseTest(unittest.TestCase):
             problems.append(adapter.guidance.problem)
             self.assertEqual(adapter.guidance.config, load_config())
             if method == "zem_zev":
-                with self.assertRaises(NotImplementedError):
-                    adapter.guidance.update(problems[-1].initial_estimate)
+                command = adapter.guidance.update(problems[-1].initial_estimate)
+                self.assertEqual(command.status, "ok")
         self.assertEqual(problems[0], problems[1])
 
     def test_saved_reference_passes_independent_replay(self):
