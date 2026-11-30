@@ -1,0 +1,21 @@
+seed,official_pass,position_error_m,speed_error_mps,max_actual_tilt_deg,contact_minus_33_s,fuel_used_kg,failed_checks
+0,True,1.541,1.757,28.57,,6672,
+1,False,0.358,1.309,29.45,-0.096,6657,fixed_terminal_epoch no_early_contact
+2,False,0.241,0.698,29.57,,6681,monotonic_descent
+3,True,0.304,0.399,28.94,,6676,
+4,False,1.214,1.701,29.33,-0.052,6661,fixed_terminal_epoch no_early_contact
+5,False,0.272,1.122,29.49,-0.100,6657,fixed_terminal_epoch no_early_contact
+6,True,0.420,1.003,29.00,,6674,
+7,False,0.683,1.660,29.42,-0.143,6647,fixed_terminal_epoch no_early_contact
+8,False,0.208,1.359,29.56,-0.064,6666,fixed_terminal_epoch no_early_contact
+9,True,0.927,1.528,29.14,-0.009,6672,
+10,True,0.807,1.440,29.52,,6672,
+11,True,0.155,0.590,29.55,,6676,
+12,False,0.997,1.423,29.43,-0.089,6656,fixed_terminal_epoch no_early_contact
+13,True,0.722,0.550,29.17,,6674,
+14,False,0.383,0.916,29.77,-0.012,6672,fixed_terminal_epoch no_early_contact
+15,False,0.417,0.675,29.38,-0.052,6666,fixed_terminal_epoch no_early_contact
+16,True,0.552,0.827,29.18,,6672,
+17,True,0.395,0.507,29.56,,6675,
+18,True,1.297,1.799,28.81,,6672,
+19,False,1.613,2.300,29.59,,6672,terminal_velocity

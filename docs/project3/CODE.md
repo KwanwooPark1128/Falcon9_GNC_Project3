@@ -13,7 +13,7 @@
 | project3/terminal.py | Terminal thrust shooting and irreversible coast cutoff |
 | project3/native_validation.py | Vectorized feasibility metrics for the native candidate replay |
 | project3/benchmark.py | Repeated native timing and targeting measurements |
-| project3/zem_zev.py | Jaehyun's analytical guidance entry point |
+| project3/zem_zev.py | Fixed-epoch ZEM/ZEV feedback guidance ([ZEM_ZEV.md](ZEM_ZEV.md)) |
 | project3/engine.py | Net/vacuum conversions, legacy LCvx inputs and explicit force projection |
 | project3/planning.py | Nonlinear held-force candidate rollout and feasibility check |
 | project3/team4_adapter.py | Solve cadence, command cache, diagnostics and continuous native pointing |
@@ -43,7 +43,7 @@ python -m project3.native --method reference --navigation identity --output resu
 python -m project3.native --method optimization --check-config
 ```
 
-The check-config command resolves the setup without invoking guidance. Optimization is implemented; ZEM/ZEV requires its assigned implementation. Run:
+The check-config command resolves the setup without invoking guidance. Both laws are implemented; see [OPTIMIZATION.md](OPTIMIZATION.md) and [ZEM_ZEV.md](ZEM_ZEV.md). Run:
 
 ```console
 python -m project3.native --method optimization --navigation synthetic_eskf --output results/project3_optimization
