@@ -43,6 +43,7 @@ class Team4GuidanceAdapter:
         active_engines=None,
         tilt_max_rad=None,
         pointing_rate_rad_s=None,
+        landing_guard=None,
     ) -> None:
         if period_s <= 0:
             raise ValueError("Guidance period must be positive")
@@ -52,6 +53,7 @@ class Team4GuidanceAdapter:
         self.active_engines = active_engines
         self.tilt_max_rad = tilt_max_rad
         self.pointing_rate_rad_s = pointing_rate_rad_s
+        self.landing_guard = landing_guard
 
     def initial_memory(self):
         return {"guidance_records": [], "project3_cache": {}}
@@ -72,11 +74,11 @@ class Team4GuidanceAdapter:
             getattr(self.guidance, "config", {}).get("time", {}).get("policy") == "optimized"
         )
         cutoff = cache.get("command", {}).get("cutoff_time_s")
-        terminal = (
-            (cutoff is not None and t >= cutoff - 1e-9)
-            if event_terminated
-            else problem is not None and t >= problem.terminal_time_s - 1e-9
+        terminal = (cutoff is not None and t >= cutoff - 1e-9) or (
+            not event_terminated and problem is not None and t >= problem.terminal_time_s - 1e-9
         )
+        if terminal and cutoff is None and self.landing_guard is not None:
+            cutoff = problem.terminal_time_s
         records = list(memory.get("guidance_records", []))
         if on_tick and cache.get("slot") != slot:
             new_record = True
@@ -85,6 +87,8 @@ class Team4GuidanceAdapter:
                 if terminal
                 else self.guidance.update(estimate)
             )
+            if not terminal and self.landing_guard is not None:
+                command = self.landing_guard.apply(command, estimate, x_hat)
             elapsed = perf_counter() - started
             records.append(
                 {
@@ -178,6 +182,7 @@ class Team4GuidanceAdapter:
 
 def build(ctx):
     """Hydra factory shared by both algorithm entry points and the test reference."""
+    from .landing_guard import LandingGuard
     from .optimization import OptimizationGuidance
     from .problem import DEFAULT_CONFIG, load_config, make_problem
     from .reference_guidance import ReferenceGuidance
@@ -198,6 +203,11 @@ def build(ctx):
         guidance,
         config["comparison"]["guidance_period_s"],
         native_phase=getattr(ctx, "phase", None),
+        landing_guard=(
+            LandingGuard(guidance.problem, config["comparison"]["guidance_period_s"])
+            if method != "reference" and config["time"].get("policy") != "optimized"
+            else None
+        ),
         pointing_rate_rad_s=config["comparison"]["pointing_rate_limit_deg_s"]
         * 3.141592653589793
         / 180,

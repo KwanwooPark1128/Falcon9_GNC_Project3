@@ -149,7 +149,7 @@ def episode_row(directory):
     magnitude = np.linalg.norm(force, axis=1)
     cutoff = score.get("commanded_cutoff_time_s")
     coast = np.zeros(len(t), dtype=bool)
-    if row["time_policy"] == "optimized" and cutoff is not None:
+    if cutoff is not None:
         coast = (t >= cutoff - 1e-9) & (magnitude <= 1.0)
     powered = ~coast
     dt = np.diff(t)
@@ -179,7 +179,7 @@ def episode_row(directory):
     command = data["g_requested"]
     size = np.linalg.norm(command, axis=1)
     command_coast = np.zeros(len(size), dtype=bool)
-    if row["time_policy"] == "optimized" and cutoff is not None:
+    if cutoff is not None:
         command_coast = (data["g_t"] >= cutoff - 1e-9) & (size <= 1.0)
     command_powered = ~command_coast
     cmd_tilt = np.degrees(np.arccos(np.clip(command[:, 2] / np.maximum(size, 1e-9), -1.0, 1.0)))

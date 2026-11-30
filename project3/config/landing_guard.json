@@ -1,0 +1,6 @@
+{
+  "arming_horizon_s": 1.0,
+  "confidence_sigma": 2.0,
+  "tilt_reserve_deg": 1.0,
+  "observation_horizon_s": 1.0
+}

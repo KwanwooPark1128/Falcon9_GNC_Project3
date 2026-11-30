@@ -125,8 +125,8 @@ def profile_metrics(config: dict, rows: list[tuple], reference: bool = True) -> 
     last = rows[-1]
     position_error = math.dist(last[1:4], problem.target_position_enu_m)
     velocity_error = math.dist(last[4:7], problem.target_velocity_enu_mps)
-    coast_allowed = not reference and config["time"].get("policy") == "optimized"
     cutoff_time = config["time"].get("commanded_cutoff_time_s")
+    coast_allowed = not reference and cutoff_time is not None
     engine_rows = [
         row
         for row in rows

@@ -90,7 +90,7 @@ def solve_plan(config, settings, estimate, seed, *, duration_bounds=None):
         opti.subject_to(
             ca.sum1(directions[:, 1:] * directions[:, :-1]) >= ca.cos(radians(slew) * planning_step)
         )
-    if count > 2 and config["time"].get("policy") == "optimized":
+    if count > 2:
         acceleration = angles[:, 2:] - 2 * angles[:, 1:-1] + angles[:, :-2]
         bound = radians(settings["planning_angular_acceleration_deg_s2"]) * planning_step**2
         opti.subject_to(opti.bounded(-bound, ca.vec(acceleration), bound))

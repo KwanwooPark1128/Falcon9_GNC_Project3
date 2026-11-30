@@ -44,6 +44,12 @@ def compose_native_config(
     for path, value in common_overrides(common).items():
         OmegaConf.update(cfg, path, value, merge=False, force_add=True)
     cfg.gnc.guidance.project3_config = str(config_path)
+    if method != "reference" and time_policy == "fixed":
+        from .landing_guard import load_settings
+
+        cfg.scenario.horizon.t_max = (
+            common["time"]["duration_s"] + load_settings()["observation_horizon_s"]
+        )
     cfg.seed = int(seed)
     return cfg
 
@@ -134,6 +140,10 @@ def score_native_result(config, cfg, bundle, result, method, seed):
             "reference_duration_s", config["time"]["duration_s"]
         ),
     )
+    if method != "reference" and config["time"].get("policy") != "optimized":
+        from .landing_guard import load_settings
+
+        score["landing_guard_settings_sha256"] = data_digest(load_settings())
     if config["time"].get("policy") == "optimized":
         score["time_selection"] = config["time"]["selection"]
     if result.navigation is not None:

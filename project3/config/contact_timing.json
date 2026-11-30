@@ -1,0 +1,8 @@
+{
+  "coverage_factor": 3.0,
+  "radar_aiding_duration_s": 15.0,
+  "maximum_gnss_gap_s": 0.3,
+  "covariance_envelope_window_s": 1.0,
+  "accel_bias_prior_sigma_mps2": 0.1,
+  "terminal_tilt_envelope_deg": 5.0
+}

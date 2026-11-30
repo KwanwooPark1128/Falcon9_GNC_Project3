@@ -135,6 +135,10 @@ def plot_seeds(directory, output):
     seeds = [int(path.name[4:]) for path in runs]
     final = np.array([s["terminal_state_enu_si"] for s in summaries])
     passed = np.array([s["passed"] for s in summaries])
+    tolerances = {s.get("contact_time_tolerance_s", 0.01) for s in summaries}
+    if len(tolerances) != 1:
+        raise ValueError("Cannot combine runs with different contact-time windows")
+    tolerance = tolerances.pop()
     figure, axes = plt.subplots(2, 2, figsize=(11, 9), constrained_layout=True)
     circle = np.linspace(0, 2 * np.pi, 200)
     for axis, columns, unit in ((axes[0, 0], (0, 1), "m"), (axes[0, 1], (3, 4), "m/s")):
@@ -151,9 +155,12 @@ def plot_seeds(directory, output):
     axes[0, 1].set_title("Terminal horizontal velocity (1 m/s contact limit)")
     contact = [(s["first_contact_time_s"] or s["terminal_time_s"]) - 33 for s in summaries]
     axes[1, 0].bar(seeds, contact, color=["tab:green" if p else "tab:red" for p in passed])
-    axes[1, 0].axhline(-0.01, color="black", linestyle="--", linewidth=0.8)
+    for bound in (-tolerance, tolerance):
+        axes[1, 0].axhline(bound, color="black", linestyle="--", linewidth=0.8)
     axes[1, 0].set(
-        xlabel="Seed", ylabel="Contact time - 33 [s]", title="End epoch (tolerance 0.01 s)"
+        xlabel="Seed",
+        ylabel="Contact time - 33 [s]",
+        title=f"Contact epoch (tolerance ±{tolerance:g} s)",
     )
     failures = {}
     for s in summaries:

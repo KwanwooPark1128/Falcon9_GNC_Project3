@@ -80,8 +80,7 @@ class RealtimePlanner:
             times[:-1]
             >= terminal_time - self.settings.get("correction_vertical_hold_s", 0.0) - 1e-9
         )
-        if self.variable_time:
-            forces[vertical, :2] = 0.0
+        forces[vertical, :2] = 0.0
         initial = np.r_[estimate.position_enu_m, estimate.velocity_enu_mps, estimate.mass_kg]
         states = np.asarray(rollout(initial, forces.T)).T
         nodes = self.settings["correction_knots"]
@@ -174,7 +173,7 @@ class RealtimePlanner:
             self.settings["qp_regularization"] * np.eye(variables)
             + 2 * smoothness * changes.T @ changes
         )
-        if self.variable_time:
+        if len(direction) > 2:
             acceleration = np.diff(direction, n=2, axis=0).ravel() / self.step**2
             acceleration_jac = (
                 np.diff(direction_jac, n=2, axis=0).reshape(-1, variables) / self.step**2

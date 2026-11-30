@@ -55,20 +55,35 @@ def legacy_lcvx_inputs(problem, estimate) -> dict:
     }
 
 
-def bounded_force(force, problem, *, maximum_tilt_deg=None):
-    """Explicit magnitude/cone projection for a law's declared fallback policy."""
+def limit_force(force, problem, *, maximum_tilt_deg=None):
+    """Limit force and report the constraints that actually modify the request."""
     from math import hypot, sqrt, tan
 
     east, north, up = map(float, force)
     horizontal = hypot(east, north)
-    up = max(up, 1e-9)
+    raw_magnitude = sqrt(east * east + north * north + up * up)
     tilt = problem.maximum_thrust_tilt_deg
     if maximum_tilt_deg is not None:
         tilt = min(tilt, maximum_tilt_deg)
-    maximum_horizontal = up * tan(radians(tilt))
-    if horizontal > maximum_horizontal:
-        ratio = maximum_horizontal / horizontal
-        east, north = east * ratio, north * ratio
+    tilt_limited = up <= 0 or horizontal > max(up, 0) * tan(radians(tilt))
+    if tilt <= 0:
+        east, north, horizontal = 0.0, 0.0, 0.0
+        cone_up = 0.0
+    else:
+        cone_up = horizontal / tan(radians(tilt))
+    cone_magnitude = sqrt(horizontal**2 + max(up, cone_up, 0.0) ** 2)
+    # Add vertical authority at the thrust floor; do not amplify a small lateral demand.
+    floor_up = sqrt(max(0.0, problem.command_thrust_min_n**2 - horizontal**2))
+    up = max(up, floor_up, cone_up, 1e-9)
     magnitude = sqrt(east * east + north * north + up * up)
     desired = max(problem.command_thrust_min_n, min(problem.thrust_max_n, magnitude))
-    return tuple(value * desired / magnitude for value in (east, north, up))
+    return tuple(value * desired / magnitude for value in (east, north, up)), {
+        "raw_force_norm_n": raw_magnitude,
+        "saturated_min": float(cone_magnitude < problem.command_thrust_min_n),
+        "saturated_max": float(magnitude > problem.thrust_max_n),
+        "saturated_tilt": float(tilt_limited),
+    }
+
+
+def bounded_force(force, problem, *, maximum_tilt_deg=None):
+    return limit_force(force, problem, maximum_tilt_deg=maximum_tilt_deg)[0]

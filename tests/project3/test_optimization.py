@@ -46,6 +46,10 @@ def test_initial_plan_solves_and_passes_independent_rollout(law):
     assert plan.diagnostics["predicted_fuel_kg"] > 0
     tail = round(law.settings["terminal_vertical_hold_s"] / 0.1)
     np.testing.assert_allclose(plan.forces[-tail:, :2], 0, atol=1e-6)
+    angles = np.arctan2(plan.forces[:, :2], plan.forces[:, 2, None])
+    np.testing.assert_allclose(angles[1], angles[0], atol=1e-7)
+    maximum = np.radians(law.settings["planning_angular_acceleration_deg_s2"]) * 0.1**2
+    assert np.max(np.abs(np.diff(angles, n=2, axis=0))) <= maximum + 1e-7
 
 
 def test_preflight_failure_cannot_start_guidance(law):
@@ -102,7 +106,8 @@ def test_native_fixed_case_keeps_contact_and_strict_epoch_scoring():
     _, score, _, records, _ = run_native("optimization", "identity")
     assert score["reference_terminal_time_s"] == 33
     assert score["contact_quality_passed"], score["native_contact"]
-    epoch_ok = abs(score["terminal_time_s"] - 33) <= 0.01
+    tolerance = load_config()["evaluation"]["terminal_time_tolerance_s"]
+    epoch_ok = abs(score["terminal_time_s"] - 33) <= tolerance
     assert score["checks"]["fixed_terminal_epoch"] == epoch_ok
     assert score["passed"] == all(score["checks"].values())
     assert all(

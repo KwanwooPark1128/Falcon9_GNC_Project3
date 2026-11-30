@@ -123,6 +123,26 @@ class RuntimeTest(unittest.TestCase):
         self.assertFalse(result["checks"]["guidance_status"])
         self.assertEqual(result["guidance_deadline_misses"], 1)
 
+    def test_contact_window_is_inclusive_and_rejects_outside_contacts(self):
+        tolerance = self.config["evaluation"]["terminal_time_tolerance_s"]
+        self.assertEqual(tolerance, 0.25)
+        for offset, expected in [
+            (-tolerance, True),
+            (tolerance, True),
+            (-tolerance - 1e-6, False),
+            (tolerance + 1e-6, False),
+        ]:
+            with self.subTest(offset=offset):
+                score = evaluate_episode(
+                    self.config,
+                    self.rows(end_time=33 + offset),
+                    [{"status": "ok", "compute_time_s": 0.001}],
+                    native_contact=self.contact(),
+                )
+                self.assertEqual(score["checks"]["fixed_terminal_epoch"], expected)
+                self.assertEqual(score["passed"], expected)
+                self.assertEqual(score["contact_time_tolerance_s"], tolerance)
+
     def test_deadline_miss_fails_even_with_successful_targeting(self):
         result = evaluate_episode(
             self.config, self.rows(), [{"status": "ok", "compute_time_s": 0.101}]

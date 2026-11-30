@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "config_sha256": "4e9b75101f88a2e26fb41cf705d3ee6b8cbbde85a6f3557a5c41d989d25787e4",
+  "config_sha256": "0a692907207252f41cc6f74eb4be40df556d973119c5e33ca424e436c0c91a5b",
   "purpose": "Offline fixed-time ZOH feasibility fixture; not online optimization guidance",
   "interpolation": "zero_order_hold",
   "times_s": [

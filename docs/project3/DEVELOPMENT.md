@@ -7,7 +7,7 @@ Both guidance implementations and the scenario framework are merged. Start with 
 | ID | Decision |
 |---|---|
 | D1 | Use the shared pointing adapter: limited force and attitude reference stay aligned. Initial optimization correction runs before flight without a flight-time deadline; online correction retains explicit budgets and fallback status. Audit repeatability rather than assuming bitwise equality. |
-| D2 | Preserve the 33 ± 0.01 s fixed comparison and require actual soft contact, position/speed/pose/path/mass limits and deadlines. Optimization's event-terminated policy is a separate experiment. |
+| D2 | Preserve the 33 ± 0.25 s ([contact-time budget](CONTACT_TIMING.md)) fixed comparison and require actual soft contact, position/speed/pose/path/mass limits and deadlines. Optimization's event-terminated policy is a separate experiment. |
 | D3 | Keep ideal auxiliary mass for the baseline and report that assumption. Existing mass-estimate-scale cases test errors without changing truth. |
 | D4 | Guidance owners retain their designed command margins. The common 30° actual-force cone and 5° contact-tilt limit remain unchanged. |
 | D5 | Both laws log raw_force_norm_n, saturated_min, saturated_max and saturated_tilt. ZEM/ZEV also logs its vector residuals, raw acceleration and raw force components. Values remain floats or strings. |

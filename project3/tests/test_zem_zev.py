@@ -88,6 +88,11 @@ class ZEMZEVTest(unittest.TestCase):
         model = replace(self.problem.model, drag_coefficient=0.0)
         problem = replace(self.problem, model=model)
         self.guidance.initialize(problem)
+        # This isolated hover case starts upright, unlike the inclined landing case.
+        self.guidance.config = {
+            **self.config,
+            "initial": {**self.config["initial"], "native_attitude_rpy_deg": [0, 90, 0]},
+        }
         hover = Estimate(10, (0, 0, 0), (0, 0, 0), 30000)
         force = self.guidance.update(hover).thrust_enu_n
         weight = 30000 * model.gravity_mu_m3ps2 / model.gravity_radius_m**2

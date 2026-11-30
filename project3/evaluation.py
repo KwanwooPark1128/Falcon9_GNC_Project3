@@ -1,4 +1,4 @@
-"""Score actual touchdown, with a separate unchanged fixed-epoch comparison."""
+"""Score actual touchdown using the configured common contact-time window."""
 
 from math import isfinite
 
@@ -15,20 +15,22 @@ def evaluate_episode(config, rows, guidance_records, *, native_contact=None):
     reference_time = config["time"].get("reference_duration_s", target_time)
     cutoff_time = config["time"].get("commanded_cutoff_time_s")
     optimized = config["time"].get("policy") == "optimized"
-    epoch_ok = abs(end_time - reference_time) <= tolerance
+    epoch_ok = abs(end_time - reference_time) <= tolerance + 1e-9
     contact_time = None
     for previous, current in zip(rows[:-1], rows[1:], strict=True):
         if previous[3] > 0 >= current[3]:
             fraction = previous[3] / (previous[3] - current[3])
             contact_time = previous[0] + fraction * (current[0] - previous[0])
             break
-    contact_epoch_ok = contact_time is None or abs(contact_time - reference_time) <= tolerance
+    contact_epoch_ok = (
+        contact_time is None or abs(contact_time - reference_time) <= tolerance + 1e-9
+    )
     statuses_ok = bool(guidance_records) and all(
         row["status"] in {"ok", "reference"}
         or (
             row["status"] == "terminal"
             and row["time_s"]
-            >= (cutoff_time if optimized and cutoff_time is not None else target_time) - 1e-9
+            >= (cutoff_time if cutoff_time is not None else target_time) - 1e-9
         )
         for row in guidance_records
     )
@@ -43,10 +45,11 @@ def evaluate_episode(config, rows, guidance_records, *, native_contact=None):
     }
     if not optimized:
         checks.update(fixed_terminal_epoch=epoch_ok, no_early_contact=contact_epoch_ok)
-    else:
+    if optimized:
         checks["within_contact_observation_horizon"] = (
             cutoff_time is not None and cutoff_time <= end_time <= cutoff_time + 1.0 + 1e-9
         )
+    if optimized or cutoff_time is not None:
         off_rows = [row for row in rows if cutoff_time is not None and row[0] >= cutoff_time - 1e-9]
         checks["engine_cutoff"] = (
             bool(off_rows)
@@ -85,6 +88,7 @@ def evaluate_episode(config, rows, guidance_records, *, native_contact=None):
         "contact_quality_passed": all(touchdown_checks.values()),
         "terminal_time_s": end_time,
         "terminal_time_error_s": end_time - reference_time,
+        "contact_time_tolerance_s": tolerance,
         "coast_duration_s": end_time - cutoff_time if cutoff_time is not None else None,
         "fixed_epoch_comparison": {
             "fixed_terminal_epoch": epoch_ok,
