@@ -1,6 +1,6 @@
 # ZEM/ZEV guidance
 
-Owner: Jaehyun. This file is the single entry point for reviewing, running and testing the ZEM/ZEV law.
+Owner: Jaehyun. This file is the single entry point for reviewing, running and testing the ZEM/ZEV law. Figures and per-seed tables: [ZEM_ZEV_results](../../ZEM_ZEV_results/README.md).
 
 ## Status
 
