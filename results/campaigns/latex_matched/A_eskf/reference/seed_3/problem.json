@@ -1,0 +1,196 @@
+{
+  "id": "crs11_flight_informed_terminal_landing",
+  "status": "defined",
+  "frame": "ENU",
+  "units": "SI",
+  "basis": "CRS-11 webcast-derived geometry with declared research vehicle parameters; not an exact SpaceX flight reconstruction.",
+  "time": {
+    "source_start_epoch_s": 429,
+    "source_end_epoch_s": 462,
+    "duration_s": 33,
+    "basis": "Annotated landing_start/end event difference; fixing this for comparison is a project choice, not a published fuel-optimal duration."
+  },
+  "initial": {
+    "position_enu_m": [
+      1163.0,
+      0.0,
+      4739.0
+    ],
+    "velocity_enu_mps": [
+      -137.078,
+      0.0,
+      -288.846
+    ],
+    "mass_kg": 36079.0,
+    "native_attitude_rpy_deg": [
+      0.0,
+      64.61232969616037,
+      90.0
+    ],
+    "native_body_rates_radps": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "native_attitude_basis": "Project design: nose points against the nominal velocity in the E-Up plane; not measured CRS-11 attitude. Native quaternion is body-to-NED, scalar first."
+  },
+  "target": {
+    "position_enu_m": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "velocity_enu_mps": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "model": {
+    "dry_mass_kg": 25600.0,
+    "reference_area_m2": 10.52,
+    "drag_coefficient": 0.5,
+    "vacuum_specific_impulse_s": 311.0,
+    "nozzle_exit_area_m2": 0.6648,
+    "sea_level_thrust_min_n": 481742.40093271213,
+    "sea_level_thrust_max_n": 845162.1068994949,
+    "standard_gravity_mps2": 9.80665,
+    "sea_level_pressure_pa": 101325.0,
+    "sea_level_temperature_k": 288.15,
+    "gas_constant_jpkgk": 287.05287,
+    "temperature_lapse_kpm": 0.0065,
+    "geopotential_radius_m": 6356766.0,
+    "rcs_reserve_kg": 200.0,
+    "gravity_radius_m": 6371000.0,
+    "gravity_mu_m3ps2": 398600441800000.0
+  },
+  "comparison": {
+    "maximum_thrust_tilt_deg": 30.0,
+    "wind_enu_mps": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "altitude_corridor_m": [
+      0.0,
+      4739.0
+    ],
+    "monotonic_descent": true,
+    "guidance_period_s": 0.1,
+    "plant_step_s": 0.001,
+    "mass_channel": "Ideal auxiliary mass estimate until a mass estimator is implemented.",
+    "force_envelope": "Constant conservative intersection of altitude-dependent physical engine bounds over the corridor while powered; zero thrust only after the latched terminal cutoff.",
+    "control_period_s": 0.02,
+    "navigation_period_s": 0.01,
+    "command_hold": "zero_order",
+    "native_aero_model": "point_mass",
+    "native_actuator_model": "ideal",
+    "navigation_model": "synthetic_eskf",
+    "pointing_rate_limit_deg_s": 2.0
+  },
+  "evaluation": {
+    "terminal_position_norm_m": 2.0,
+    "terminal_speed_mps": 2.0,
+    "basis": "Project adoption of Cranfield2025 research thresholds; norm convention is our choice, not a Falcon 9 safety requirement.",
+    "terminal_time_tolerance_s": 0.25,
+    "terminal_time_tolerance_basis": "Project criterion: correlated height/velocity covariance with conservative GNSS/radar aiding, 3-sigma projected state error, 1 cm nominal model-height reserve and 1 ms contact-event resolution. Held guidance/control clocks are already in the model and are not added again. Reproduce with python -m project3.contact_timing; not a published Falcon 9 tolerance."
+  },
+  "reference_numerics": {
+    "control_intervals": 33,
+    "verification_step_s": 0.01,
+    "terminal_position_tolerance_m": 0.05,
+    "terminal_velocity_tolerance_mps": 0.02,
+    "constraint_tolerance_n": 1.0,
+    "ground_tolerance_m": 0.01,
+    "interpolation": "zero_order_hold"
+  },
+  "source_ids": [
+    "CRS11_DATA",
+    "SPACEX2025",
+    "JUNG2024",
+    "CRANFIELD2025",
+    "MA2019_MODEL",
+    "USSA1976",
+    "PROJECT_DESIGN",
+    "IERS_CONSTANTS",
+    "BLACKMORE2017",
+    "NIST_UNCERTAINTY",
+    "NASA_LPL2019"
+  ],
+  "sources": {
+    "CRS11_DATA": {
+      "url": "https://github.com/shahar603/Telemetry-Data/tree/b245d3b81aa36b7941ec10f3f4b508999d106a6d/SpaceX%20CRS-11/JSON",
+      "kind": "webcast-derived data; raw and computed channels are distinguished",
+      "used_for": [
+        "time",
+        "initial position and velocity geometry"
+      ],
+      "commit": "b245d3b81aa36b7941ec10f3f4b508999d106a6d",
+      "files": {
+        "stage1_raw.json": "deaebfe4ecb311c2f589bcee7c87ace3b91de935b5dc73cd0d59bc85cba54011",
+        "analysed.json": "771e667b92c06aeef59ac5bd1b4d1aa425e33ec6f2a13a0649ccae3619a27a2a",
+        "events.json": "be6e0bd92911be2a8b2d91cfed029b45047bc6136f3c7f9dba54b5893e1ac210"
+      }
+    },
+    "SPACEX2025": {
+      "url": "https://www.spacex.com/assets/media/falcon-users-guide-2025-05-09.pdf",
+      "location": "Table 2-1, printed p.9 (PDF p.20)",
+      "used_for": "M1D sea-level throttle capability 108300-190000 lbf; this does not establish the historical CRS-11 engine envelope."
+    },
+    "JUNG2024": {
+      "url": "https://arxiv.org/pdf/2405.01264v1",
+      "location": "PDF Table 1, Eqs.2,13,22",
+      "used_for": "36079 kg research mass, 10.52 m2 area, 0.6648 m2 nozzle area, pressure-correction convention. These are adopted modelling parameters, not measured CRS-11 values."
+    },
+    "CRANFIELD2025": {
+      "url": "https://doi.org/10.3390/aerospace12020111",
+      "location": "Table 1, section 4.2.1",
+      "used_for": "25600 kg research dry mass, 311 s engine specific impulse and research scoring thresholds. Treating the tabulated Isp as vacuum Isp in the pressure-corrected mass-flow model is our convention; applying these quantities here is a modelling choice."
+    },
+    "MA2019_MODEL": {
+      "url": "https://doi.org/10.13140/RG.2.2.19385.72803",
+      "location": "Table 1, Eq.18",
+      "used_for": "0.5 drag coefficient and a 60-degree minimum pitch in the research model. Converting the latter to a 30-degree thrust-vector cone here is our project adaptation, not a certified Falcon 9 constraint."
+    },
+    "USSA1976": {
+      "url": "https://ntrs.nasa.gov/citations/19770009539",
+      "used_for": "Tropospheric pressure/density and standard physical constants."
+    },
+    "PROJECT_DESIGN": {
+      "used_for": "Planar ground-track embedding in ENU; zero cross-track and wind; constant conservative thrust envelope; 33 s common fixed time; model parameter adoption; source-data-derived state treated as exact nominal model input; numerical resolution and scoring norm. Initial nose direction opposes velocity; zero body rates; 0.02 s control and 0.01 s navigation ticks are common integration settings. Native initial throttle is set to the derived minimum engine setting. Structural dry mass excludes the 200 kg unspent RCS reserve; minimum total mass is 25800 kg. Common gravity uses the same mu/radius as the native plant. Commands are held for 0.1 s; native integration is 0.001 s. Matched native aero uses the declared constant Cd with zero lift/fins; ideal actuator response is the initial integration baseline. The 0.25 s contact-time tolerance follows the documented correlated terminal-state uncertainty and event-resolution budget; it is a project criterion, not a literature-prescribed Falcon 9 requirement. The native pointing reference uses continuous minimum rotations and a shared 2 deg/s slew limit. A one-control-period thrust margin is derived from hydrostatic pressure gradient and the initial descent speed. Reference-test force/tilt reserves are only for the integration fixture; both guidance algorithms retain the common full constraints."
+    },
+    "IERS_CONSTANTS": {
+      "url": "https://hpiers.obspm.fr/eop-pc/models/constants.html",
+      "used_for": "Earth gravitational parameter; spherical 6371000 m reference radius retained from Team 4 as a modelling convention."
+    },
+    "BLACKMORE2017": {
+      "url": "https://www.nationalacademies.org/read/23659/chapter/10",
+      "location": "Small Margin for Error and Recent Advances, pp.35-39",
+      "used_for": "Vertical position/velocity sensitivity and uncertainty-aware landing context; no numerical time tolerance is taken from this chapter."
+    },
+    "NIST_UNCERTAINTY": {
+      "url": "https://physics.nist.gov/cuu/Uncertainty/coverage.html",
+      "used_for": "Expanded uncertainty U = k*u and coverage-factor interpretation. k=3 and the nonlinear local contact-time sensitivity budget are project choices, not a mission-success probability certificate."
+    },
+    "NASA_LPL2019": {
+      "url": "https://ntrs.nasa.gov/citations/20190002112",
+      "location": "Anzalone et al., Guidance and Navigation Design Trades for the Lunar Pallet Lander, AAS 19-091 (2019), pp.2-4 and 10-11",
+      "used_for": "Method context: separate powered/vertical descent phases, navigation altitude/velocity error and engine shutdown timing. Lunar vehicle values and no numerical touchdown time or tolerance are adopted."
+    }
+  },
+  "integration_fixture": {
+    "position_gains_s2": [
+      0.1,
+      0.1,
+      1.0
+    ],
+    "velocity_gains_s1": [
+      0.6,
+      0.6,
+      4.0
+    ],
+    "basis": "Existing Team 4 translational tracking gains, adopted for the reference integration fixture only; not either submitted guidance law. The integration fixture keeps 5 percent of the force span and 5 degrees of pointing authority in reserve; shared native pointing-reference slew is limited to 2 deg/s. These are declared controller/test-trajectory design settings, not Falcon 9 hardware specifications or restrictions on either submitted guidance law.",
+    "thrust_reserve_fraction_of_span": 0.05,
+    "thrust_tilt_limit_deg": 25.0
+  }
+}

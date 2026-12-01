@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "spec": {
+    "method": "optimization",
+    "navigation": "synthetic_eskf",
+    "seed": 0,
+    "case_id": "E_mc",
+    "truth_overrides": {
+      "environment.wind.model": "steady",
+      "plant.actuator.model": "realistic",
+      "plant.vehicle.engines.thrust_vac": 904220.0825932417,
+      "plant.vehicle.engines.isp": 313.357003314269,
+      "plant.aero.linear.cda": 0.48231433895214854,
+      "environment.atmosphere.density_scale": 0.9681743609338956,
+      "environment.wind.mean0": [
+        0.8187646547013725,
+        -2.831780077762592,
+        0.0
+      ]
+    },
+    "sensor_overrides": {
+      "gnc.navigation.accel_bias": [
+        -0.0037641619262546635,
+        0.0055231499384859615,
+        -0.010759329645897769
+      ],
+      "gnc.navigation.gyro_bias_deg": [
+        -0.003444367175100369,
+        0.0003062629068085692,
+        -0.0005798299635850154
+      ],
+      "gnc.navigation.gnss_dropout": 0.06941695376209177
+    },
+    "filter_overrides": {},
+    "initial_position_offset_enu_m": [
+      8.676610360925183,
+      -16.03243464030744,
+      -1.8526889093856362
+    ],
+    "initial_velocity_offset_enu_mps": [
+      0.20638807571153653,
+      -0.049163740378054134,
+      -0.09957396494770675
+    ],
+    "initial_mass_offset_kg": 0.0,
+    "mass_estimate_scale": 0.9960863844073897,
+    "time_policy": "fixed"
+  },
+  "outcome": "completed",
+  "git_commit": null,
+  "git_dirty": false,
+  "config_sha256": "0a692907207252f41cc6f74eb4be40df556d973119c5e33ca424e436c0c91a5b",
+  "effective_config_sha256": "0a692907207252f41cc6f74eb4be40df556d973119c5e33ca424e436c0c91a5b",
+  "implementation_sha256": "be121238f3f940cd8561c641a2e802d476b2d2613cf9183f444c49df59ceaf8d",
+  "optimization_settings_sha256": "9e4b9c691d65deba9ad473f83f28b7fcaa9a49512edd78266c6ba17e047a3410",
+  "zem_zev_settings_sha256": "ec9ab075bbae8fc7f1a97e1c6900adda9ac6cb3c1f2168acfc508f6f5dba2447",
+  "python": "3.13.5",
+  "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "processor": "arm",
+  "cpu_count": 12,
+  "workers": 1,
+  "created_utc": "2026-12-01T00:44:04.370252+00:00"
+}

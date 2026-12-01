@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "name": "latex_matched",
+  "created_utc": "2026-12-01T00:39:30.722620+00:00",
+  "finished_utc": "2026-12-01T00:45:15.610504+00:00",
+  "elapsed_s": 344.74699999999996,
+  "git_commit": null,
+  "git_dirty": false,
+  "config_sha256": "0a692907207252f41cc6f74eb4be40df556d973119c5e33ca424e436c0c91a5b",
+  "implementation_sha256": "be121238f3f940cd8561c641a2e802d476b2d2613cf9183f444c49df59ceaf8d",
+  "optimization_settings_sha256": "9e4b9c691d65deba9ad473f83f28b7fcaa9a49512edd78266c6ba17e047a3410",
+  "zem_zev_settings_sha256": "ec9ab075bbae8fc7f1a97e1c6900adda9ac6cb3c1f2168acfc508f6f5dba2447",
+  "time_policy": "fixed",
+  "workers": 1,
+  "final": false,
+  "full_logs": false,
+  "methods": [
+    "zem_zev",
+    "optimization",
+    "reference"
+  ],
+  "cases": [
+    "A_identity",
+    "A_eskf",
+    "C_out_late",
+    "E_mc",
+    "B_pos_E_m2",
+    "B_pos_E_p2",
+    "B_pos_E_m5",
+    "B_pos_E_p5",
+    "B_pos_E_m10",
+    "B_pos_E_p10",
+    "B_pos_E_m20",
+    "B_pos_E_p20",
+    "B_pos_E_m50",
+    "B_pos_E_p50",
+    "D_cd_p0_4",
+    "D_cd_p0_45",
+    "D_cd_p0_475",
+    "D_cd_p0_525",
+    "D_cd_p0_55",
+    "D_cd_p0_6"
+  ],
+  "total_episodes": 135,
+  "executed": 135,
+  "skipped": 0,
+  "outcomes": {
+    "completed": 135
+  },
+  "source_batches": [
+    "latex_fixed",
+    "latex_optimizer"
+  ]
+}

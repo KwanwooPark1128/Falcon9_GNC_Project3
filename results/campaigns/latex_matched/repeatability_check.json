@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "campaign": "latex_matched",
+  "checked": 5,
+  "exact_matches": 5,
+  "level_flips": 0,
+  "all_exact": true,
+  "numerical_matches": 5,
+  "all_within_numerical_tolerances": true,
+  "position_tolerance_m": 0.05,
+  "velocity_tolerance_mps": 0.02,
+  "episodes": [
+    {
+      "case_id": "A_eskf",
+      "method": "optimization",
+      "seed": 18,
+      "rerun_outcome": "completed",
+      "exact_trajectory_match": true,
+      "max_position_diff_m": 0.0,
+      "max_velocity_diff_mps": 0.0,
+      "within_numerical_tolerances": true,
+      "level_flipped": false,
+      "flipped_levels": [],
+      "deadline_only_flip": false
+    },
+    {
+      "case_id": "B_pos_E_m2",
+      "method": "optimization",
+      "seed": 0,
+      "rerun_outcome": "completed",
+      "exact_trajectory_match": true,
+      "max_position_diff_m": 0.0,
+      "max_velocity_diff_mps": 0.0,
+      "within_numerical_tolerances": true,
+      "level_flipped": false,
+      "flipped_levels": [],
+      "deadline_only_flip": false
+    },
+    {
+      "case_id": "C_out_late",
+      "method": "reference",
+      "seed": 2,
+      "rerun_outcome": "completed",
+      "exact_trajectory_match": true,
+      "max_position_diff_m": 0.0,
+      "max_velocity_diff_mps": 0.0,
+      "within_numerical_tolerances": true,
+      "level_flipped": false,
+      "flipped_levels": [],
+      "deadline_only_flip": false
+    },
+    {
+      "case_id": "D_cd_p0_45",
+      "method": "zem_zev",
+      "seed": 0,
+      "rerun_outcome": "completed",
+      "exact_trajectory_match": true,
+      "max_position_diff_m": 0.0,
+      "max_velocity_diff_mps": 0.0,
+      "within_numerical_tolerances": true,
+      "level_flipped": false,
+      "flipped_levels": [],
+      "deadline_only_flip": false
+    },
+    {
+      "case_id": "E_mc",
+      "method": "zem_zev",
+      "seed": 0,
+      "rerun_outcome": "completed",
+      "exact_trajectory_match": true,
+      "max_position_diff_m": 0.0,
+      "max_velocity_diff_mps": 0.0,
+      "within_numerical_tolerances": true,
+      "level_flipped": false,
+      "flipped_levels": [],
+      "deadline_only_flip": false
+    }
+  ]
+}

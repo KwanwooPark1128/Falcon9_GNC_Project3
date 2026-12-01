@@ -1,0 +1,99 @@
+{
+  "outcome": "completed",
+  "error": null,
+  "score": {
+    "passed": false,
+    "checks": {
+      "terminal_position": true,
+      "terminal_velocity": true,
+      "common_thrust_bounds": true,
+      "physical_thrust_bounds": true,
+      "thrust_tilt": false,
+      "above_ground": true,
+      "below_start_altitude": true,
+      "monotonic_descent": true,
+      "dry_mass": true,
+      "guidance_status": true,
+      "guidance_deadline": true,
+      "fixed_terminal_epoch": true,
+      "no_early_contact": true,
+      "ground_contact": true,
+      "touchdown_position": true,
+      "touchdown_total_speed": true,
+      "touchdown_sink": true,
+      "touchdown_horizontal_speed": true,
+      "touchdown_upright": false,
+      "touchdown_angular_rate": true,
+      "native_soft_contact": false
+    },
+    "terminal_position_error_m": 0.7231298976918643,
+    "terminal_speed_error_mps": 1.0197084825663494,
+    "terminal_state_enu_si": [
+      0.7188235976075847,
+      -0.07880023231072159,
+      -8.857827960796218e-05,
+      0.433573615746807,
+      0.04573938665166083,
+      -0.9218064968607766,
+      29430.125275409286
+    ],
+    "fuel_used_kg": 6648.874724590714,
+    "minimum_altitude_m": -8.857827960796218e-05,
+    "thrust_minimum_n": 511903.0357159574,
+    "thrust_maximum_n": 827485.3027240187,
+    "maximum_thrust_tilt_deg": 30.48031068214163,
+    "common_bound_violation_n": 0.0,
+    "physical_bound_violation_n": 0.0,
+    "interpretation": "Success requires actual soft contact, position/speed/pose/path limits and deadlines; fixed epoch is required",
+    "targeting_passed": false,
+    "contact_quality_passed": false,
+    "terminal_time_s": 32.88,
+    "terminal_time_error_s": -0.11999999999999744,
+    "contact_time_tolerance_s": 0.25,
+    "coast_duration_s": null,
+    "fixed_epoch_comparison": {
+      "fixed_terminal_epoch": true,
+      "no_early_contact": true
+    },
+    "first_contact_time_s": 32.879907800021556,
+    "guidance_updates": 329,
+    "guidance_compute_mean_s": 0.00010265464049489394,
+    "guidance_compute_max_s": 0.001443082932382822,
+    "guidance_deadline_misses": 0,
+    "native_contact": {
+      "classification": "hard",
+      "legacy_success": false,
+      "termination_reason": 1,
+      "position_error_m": 0.7230891523813621,
+      "speed_mps": 1.0204821549261798,
+      "sink_mps": 0.9225240447370668,
+      "horizontal_speed_mps": 0.43627195120101603,
+      "tilt_deg": 10.310982062106522,
+      "rate_radps": 0.035436594132330246
+    },
+    "method": "reference",
+    "navigation": "gnc.navigation.synthetic_eskf.build",
+    "seed": 0,
+    "config_sha256": "0a692907207252f41cc6f74eb4be40df556d973119c5e33ca424e436c0c91a5b",
+    "native_aero": "point_mass",
+    "native_actuator": "ideal",
+    "time_policy": "fixed",
+    "planned_terminal_time_s": 33,
+    "initial_planned_terminal_time_s": 33,
+    "commanded_cutoff_time_s": null,
+    "reference_terminal_time_s": 33,
+    "final_navigation_error": {
+      "time_s": 32.87,
+      "position_enu_m": [
+        -0.12699053674061733,
+        -0.14050413736872214,
+        0.05702475468316459
+      ],
+      "velocity_enu_mps": [
+        0.0012510474277816486,
+        -0.054075464985516034,
+        -0.004530611305912924
+      ]
+    }
+  }
+}
