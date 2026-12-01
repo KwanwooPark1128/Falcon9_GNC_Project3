@@ -111,3 +111,25 @@ Base commit: `4136ef2` (`main`).
   - `.venv/bin/python -m project3.plots results/campaigns/latex_matched`: generated all 11 figures (`F01`–`F11`, 0 skipped); every figure opened and visually verified.
 - **Open items for final campaign (T8):**
   - Full `--all --final` campaign (2,896 episodes across Groups A–E, ~3–6 h on 2 physical cores) and serial timing run (`--cases A_identity A_eskf --seeds 0 10 --workers 1`) require a clean git commit and human go-ahead; `contact_timing --campaign` requires a `--full-logs` `A_eskf` run (`navigation.npz`).
+
+## Screening, Timing, Navigation, Contact-Timing & Optimized-Time Campaigns (2026-12-01, commit `a5bd139`, `git_dirty: false`)
+
+- **Serial Timing & Contact-Timing Budget (`results/campaigns/timing_v2`, `--workers 1 --full-logs`, `A_identity` + `A_eskf` seeds `0..10`, 40/40 completed):**
+  - `A_eskf` (10 seeds): `zem_zev` 10/10 L1/L2, `optimization` 10/10 L1/L2.
+  - Serial compute time (i7-7500U, 100 ms deadline): `zem_zev` p95 = `0.82 ms` (max `0.87 ms`), `optimization` p95 = `1.95 ms` (max `2.33 ms`), `0` deadline misses, `0/20` fallback episodes.
+  - Contact-timing budget (`project3.contact_timing --campaign results/campaigns/timing_v2/A_eskf`): **20/20 `assumptions_met: true`** (actual height $\sigma_{\max} \approx 0.064\text{ m} \le 0.0712\text{ m}$, radar span `18.15–18.55 s` $\ge 15\text{ s}$, GNSS gap $\le 0.167\text{ s} \le 0.30\text{ s}$, final-second tilt $\le 2.82^\circ \le 5.0^\circ$).
+  - Repeatability (`--verify-serial 4`): **4/4 exact trajectory matches** (`0.0 m`, `0.0 m/s`, `0` level flips).
+- **Navigation Check (`results/nav_check_v2` & `results/nav_check_bias_v2`, 20 seeds each):**
+  - `A_eskf`: Pos RMSE median `0.541 m` (end `0.233 m`, max `0.555 m`), Vel RMSE `0.075 m/s` (end `0.038 m/s`), Att RMSE `0.589 deg`, Mean NEES in 95% bounds `92.5%` (mean `6.04`).
+  - `C_bias_random`: Pos RMSE `0.541 m` (end `0.233 m`), Vel RMSE `0.074 m/s`, Att RMSE `0.590 deg`, Mean NEES in bounds `92.1%` (mean `6.02`).
+- **Groups A/B/D Identity Screening (`results/campaigns/screen_bd`, 108 cases × 2 methods = 216/216 completed, `--workers 2`):**
+  - `zem_zev`: **96/108 L1**, **107/108 L2** (sole L2 break: `D_tvc_pitch = -0.0044 rad`; 11 L1-only failures on `common_thrust_bounds` under thrust mismatch; 0 solver failures).
+  - `optimization`: **53/108 L1**, **98/108 L2** (L2 breaks: `B_pos_E -50 m`, `B_pos_U -50 m`, `B_vel_E -5 m/s`, `D_cd 0.60`, `D_eff 0.98`, `D_thrust 0.98/1.02`, plus `D_actuator` at `4.54 m / 7.76 m/s`; 38 L1-only failures from `guidance_status` / `MaxTime` under 2-worker CPU load).
+  - `D_gravity` (±0.1%): both laws pass L1 & L2 cleanly.
+- **Group C Navigation Uncertainty & Group E Monte Carlo (`results/campaigns/screen_ce`, 210/210 completed, `--workers 2`):**
+  - `A_eskf` (20 seeds): `zem_zev` 20/20 L1 (100%, [84–100%]), `optimization` 18/20 L1 (90%, [70–97%]), both 20/20 L2; median pos error `optimization` `0.535 m` vs `zem_zev` `0.719 m` (paired $\Delta$ `-0.262 m`, 95% CI `[-0.387, -0.009] m`).
+  - Most damaging Group C sensor failures (5 seeds each): `C_out_late` (GNSS outage 20–33 s: L1 0/5 `zem_zev`, 1/5 `optimization`), `C_gnss_x4_unaware` (L2 4/5 `zem_zev` vs 1/5 `optimization`), `C_outlier_ungated` (gated restores 5/5 L1/L2 for both!), `C_radar_x4` (L1 2/5 `zem_zev`, 4/5 `optimization`), `C_mass_est_m1`/`p1` (`zem_zev` 5/5 L1, `optimization` 0/5 L1 due to `guidance_status` / mass mismatch).
+  - `E_mc` (20 seeds, combined stress with realistic actuators): `zem_zev` **5/20 L1 (25%)**, **17/20 L2 (85%, [64–95%])**, **0/20 diverged**; `optimization` **0/20 L1**, **0/20 L2** (McNemar L2 $p < 0.0001$, 0/17), **2/20 diverged** — directly driven by realistic actuator lag (`D_actuator`) and online QP infeasibility/timeout.
+  - Top `E_mc` Spearman position-error drivers (n=20): `optimization` → `param_cda` ($\rho = -0.514, p = 0.020$); `zem_zev` → `param_accel_bias_2` ($\rho = -0.580, p = 0.007$), `param_wind_speed_mps` ($\rho = -0.528, p = 0.017$), `param_initial_velocity_offset_enu_mps_0` ($\rho = -0.526, p = 0.017$).
+- **Separate Optimized-Time Track (`results/campaigns/optimized_eval`, `--time-policy optimized`, `A_eskf` seeds `0..5`, `optimization` only):**
+  - 4/5 L1 (80%, [38–96%]), 5/5 L2 (100%), median pos `0.769 m`, median speed `0.892 m/s`, `0` deadline misses, `1/5` fallback episode.

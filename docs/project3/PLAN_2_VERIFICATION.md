@@ -4,14 +4,15 @@ Historical diagnosis: references below to the former ±0.01 s rule describe earl
 
 Matchplan for Team B, Project 3. Owners: Anand and Philipp ([DEVELOPMENT.md](DEVELOPMENT.md)).
 Rubric item: *Verification & robustness analysis* (15%); it also feeds *Technical reasoning* (10%) and the report.
-The integration and analysis framework is installed. Start with [HANDOFF.md](HANDOFF.md) and the current [scenarios.json](../../project3/config/scenarios.json). Older measurements below retain their stated commit context; the starter directory is historical scaffolding.
-Depends on [Plan 1](PLAN_1_INTEGRATION.md): `EpisodeSpec`, `run_episode`, logging, and decisions D1–D4.
+The integration and analysis framework is installed. Start with [HANDOFF.md](HANDOFF.md), the current [scenarios.json](../../project3/config/scenarios.json), and the live campaign log in [PROGRESS.md](PROGRESS.md). Older measurements below retain their stated commit context; the starter directory is historical scaffolding.
+Depends on [Plan 1](PLAN_1_INTEGRATION.md): `EpisodeSpec`, `run_episode`, logging, and decisions D1–D5.
 
 ## 0. How to use this document
 
 | You are | Read |
 |---|---|
 | New to the task | §1 Questions, §2 What we already know |
+| Checking current results | [PROGRESS.md](PROGRESS.md) |
 | Implementing | §3 Cases, §4 Metrics, §6 Software, then work packages in §8 |
 | Running a campaign | §9 Usage |
 | Writing the report | §5 Figures, §7 Statistics, §10 Report |

@@ -2,7 +2,7 @@
 
 ## Integration decisions
 
-Both guidance implementations and the scenario framework are merged. Start with [HANDOFF.md](HANDOFF.md) for current commands, scoring and responsibilities. Earlier measurements in the plans refer to their stated commits and do not replace current validation.
+Both guidance implementations and the scenario framework are merged. Start with [HANDOFF.md](HANDOFF.md) for current commands, scoring and responsibilities; detailed integration and verification plans are in [Plan 1](PLAN_1_INTEGRATION.md) and [Plan 2](PLAN_2_VERIFICATION.md), and current campaign/verification results are logged in [PROGRESS.md](PROGRESS.md). Earlier measurements in the plans refer to their stated commits and do not replace current validation.
 
 | ID | Decision |
 |---|---|
@@ -55,7 +55,7 @@ Anand and Philipp jointly prepare:
 - **Model mismatch:** mass, thrust, and drag variations.
 - **Combined stress cases:** selected combinations of the above.
 
-Record each range and its source, or label it as a designed stress test. Use the same cases and seeds for both laws, report the number of repetitions, and include failed runs. Do not change the common terminal epoch separately for either law.
+Record each range and its source, or label it as a designed stress test. Use the same cases and seeds for both laws, report the number of repetitions, and include failed runs. Do not change the common terminal epoch separately for either law. See [Plan 1](PLAN_1_INTEGRATION.md), [Plan 2](PLAN_2_VERIFICATION.md), and [PROGRESS.md](PROGRESS.md) for the scenario definitions, verification methodology, and recorded campaign outputs.
 
 ## Final review of both guidance implementations
 
