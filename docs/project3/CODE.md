@@ -23,7 +23,9 @@
 | project3/cases.py, config/scenarios.json | 140 scenario definitions and reproducible paired seed expansion |
 | project3/metrics.py | Per-episode metric extraction (L1–L4, constraints, commands, solver, nav) and Wilson CI |
 | project3/campaign.py | Paired, resumable subprocess campaign runner (`--list`, `--smoke`, `--all`, `--final`) |
-| project3/analysis.py | Campaign aggregation (`episodes.csv`, `summary_by_case.json`, `comparison.md`) |
+| project3/analysis.py | Campaign aggregation (`episodes.csv`, `summary_by_case.json`, `comparison.md`, `breaking_points.json`, `sensitivity.json`, `failure_breakdown.json`, `report_table.md`) |
+| project3/plots.py | Verification figure generator (`F01`–`F11` and `figures_manifest.json` from stored logs) |
+| project3/contact_timing.py | Correlated vertical sensor-state contact-time budget and campaign validation ([CONTACT_TIMING.md](CONTACT_TIMING.md)) |
 | project3/nav_check.py | Multi-seed ESKF accuracy, 3σ coverage and 6-state NEES consistency check |
 | project3/evaluation.py | Contact/path/runtime scoring and separate fixed-epoch comparison |
 | project3/generate_reference.py | Offline feasible integration fixture using the actual zero-order hold |
@@ -121,16 +123,20 @@ The integration fixture reserves 5% of the common force span and uses a 25° pla
 
 ## Integration, campaigns, analysis and navigation check
 
+See [Plan 1](PLAN_1_INTEGRATION.md) for the integration architecture, [Plan 2](PLAN_2_VERIFICATION.md) for the verification and robustness methodology, and [PROGRESS.md](PROGRESS.md) for recorded campaign runs and results.
+
 ```console
 python -m project3.campaign --list
 python -m project3.campaign --name smoke --smoke --methods reference optimization --workers 2
 python -m project3.campaign --name smoke --verify-serial 3
 python -m project3.analysis results/campaigns/smoke
+python -m project3.plots results/campaigns/smoke
 python -m project3.nav_check --seeds 20 --ins-comparison --output results/nav_check
 python -m project3.nav_check --case C_bias_random --seeds 20 --output results/nav_check_bias
+python -m project3.contact_timing --campaign results/campaigns/timing_v2/A_eskf
 ```
 
-`project3.campaign` runs each episode in an isolated child process with `OMP_NUM_THREADS=1` and `OPENBLAS_NUM_THREADS=1`, supports resumable runs, records crashes as `runtime_error`, audits repeatability with `--verify-serial N`, and enforces clean git state with `--final`. `project3.analysis` aggregates completed and failed runs into `episodes.csv`, `summary_by_case.json`, and `comparison.md` (paired exact McNemar test and seeded bootstrap 95% CIs). `project3.nav_check` evaluates closed-loop ESKF position, velocity, and attitude accuracy, 3σ bounds, 6-state NEES consistency across seeds, and optional offline INS-only vs. ESKF comparison (`--ins-comparison`).
+`project3.campaign` runs each episode in an isolated child process with `OMP_NUM_THREADS=1` and `OPENBLAS_NUM_THREADS=1`, supports resumable runs, records crashes as `runtime_error`, audits repeatability with `--verify-serial N`, and enforces clean git state with `--final`. `project3.analysis` aggregates completed and failed runs into `episodes.csv`, `summary_by_case.json`, `comparison.md` (paired exact McNemar test and seeded bootstrap 95% CIs), `breaking_points.json`, `sensitivity.json`, `failure_breakdown.json`, and `report_table.md`. `project3.plots` generates figures `F01`–`F11` strictly from stored logs. `project3.nav_check` evaluates closed-loop ESKF position, velocity, and attitude accuracy, 3σ bounds, 6-state NEES consistency across seeds, and optional offline INS-only vs. ESKF comparison (`--ins-comparison`).
 
 
 ## 3D flight replay

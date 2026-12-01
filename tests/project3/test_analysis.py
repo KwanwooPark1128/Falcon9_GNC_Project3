@@ -10,7 +10,11 @@ import pytest
 from project3.analysis import (
     analyse_campaign,
     bootstrap_median_ci,
+    build_report_table,
     compare_paired_rows,
+    compute_breaking_points,
+    compute_failure_breakdown,
+    compute_mc_sensitivity,
     mcnemar_pvalue,
     summarize_rows,
 )
@@ -167,3 +171,71 @@ def test_analysis_is_idempotent_on_real_campaign(tmp_path):
     assert first == second
     summary = json.loads(first["summary_by_case.json"].decode("utf-8"))
     assert set(summary["cases"]["A_identity"]) == {"optimization", "reference"}
+    for extra in (
+        "breaking_points.json",
+        "sensitivity.json",
+        "failure_breakdown.json",
+        "report_table.md",
+    ):
+        assert (out_dir / extra).exists()
+
+
+def test_breaking_points_sensitivity_and_failure_breakdown():
+    # Synthetic sweep for B_pos_E and D_cd
+    sweep_rows = [
+        _make_row(case_id="B_pos_E_p2", method="zem_zev", terminal_ok=True, official_pass=True),
+        _make_row(case_id="B_pos_E_p10", method="zem_zev", terminal_ok=True, official_pass=False),
+        _make_row(case_id="B_pos_E_p20", method="zem_zev", terminal_ok=False, official_pass=False),
+        _make_row(case_id="B_pos_E_m5", method="zem_zev", terminal_ok=True, official_pass=True),
+        _make_row(case_id="D_cd_p0_55", method="zem_zev", terminal_ok=True, official_pass=True),
+        _make_row(case_id="D_cd_p0_6", method="zem_zev", terminal_ok=False, official_pass=False),
+    ]
+    bp = compute_breaking_points(sweep_rows)
+    pos_dir = bp["sweeps"]["B_pos_E"]["methods"]["zem_zev"]["positive"]
+    assert pos_dir["tested_values"] == [2.0, 10.0, 20.0]
+    assert pos_dir["terminal_ok"]["breaking_value"] == 20.0
+    assert pos_dir["terminal_ok"]["last_passing_value"] == 10.0
+    assert pos_dir["official_pass"]["breaking_value"] == 10.0
+    neg_dir = bp["sweeps"]["B_pos_E"]["methods"]["zem_zev"]["negative"]
+    assert neg_dir["terminal_ok"]["breaking_value"] is None
+    assert bp["sweeps"]["D_cd"]["nominal"] == 0.5
+    assert (
+        bp["sweeps"]["D_cd"]["methods"]["zem_zev"]["positive"]["terminal_ok"]["breaking_value"]
+        == 0.6
+    )
+
+    # Synthetic E_mc sensitivity (monotonic relationship with param_cda)
+    mc_rows = []
+    for s in range(9):
+        r = _make_row(
+            case_id="E_mc",
+            method="optimization",
+            seed=s,
+            position_error_m=0.2 + 0.5 * s,
+            speed_error_mps=0.1 + 0.2 * s,
+            official_pass=s < 3,
+            terminal_ok=s < 6,
+        )
+        r["param_cda"] = 0.45 + 0.01 * s
+        r["failed_checks"] = "" if s < 3 else "terminal_position;contact_time"
+        r["first_failure"] = "" if s < 6 else "qp_infeasible"
+        mc_rows.append(r)
+
+    sens = compute_mc_sensitivity(mc_rows)
+    p_entry = sens["cases"]["E_mc"]["optimization"]["parameters"][0]
+    assert p_entry["parameter"] == "param_cda"
+    assert p_entry["spearman_position_error"]["rho"] == pytest.approx(1.0)
+    assert p_entry["terciles"]["low"]["l1_fail_rate"] == pytest.approx(0.0)
+    assert p_entry["terciles"]["high"]["l1_fail_rate"] == pytest.approx(1.0)
+
+    fb = compute_failure_breakdown(mc_rows)
+    m_fb = fb["by_method"]["optimization"]
+    assert m_fb["first_failed_check"]["passed"] == 3
+    assert m_fb["first_failed_check"]["terminal_position"] == 6
+    assert m_fb["solver_failures"]["qp_infeasible"] == 3
+
+    summary = summarize_rows(mc_rows)
+    table = build_report_table(mc_rows, summary, bp, campaign_name="unit_test")
+    assert "# Verification Summary Table: unit_test" in table
+    assert "`optimization`" in table
+    assert "`B_pos_E`" in table

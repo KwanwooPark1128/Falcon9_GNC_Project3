@@ -4,14 +4,15 @@ Historical diagnosis: references below to the former ±0.01 s rule describe earl
 
 Matchplan for Team B, Project 3. Owners: Anand and Philipp ([DEVELOPMENT.md](DEVELOPMENT.md)).
 Rubric item: *Verification & robustness analysis* (15%); it also feeds *Technical reasoning* (10%) and the report.
-The integration and analysis framework is installed. Start with [HANDOFF.md](HANDOFF.md) and the current [scenarios.json](../../project3/config/scenarios.json). Older measurements below retain their stated commit context; the starter directory is historical scaffolding.
-Depends on [Plan 1](PLAN_1_INTEGRATION.md): `EpisodeSpec`, `run_episode`, logging, and decisions D1–D4.
+The integration and analysis framework is installed. Start with [HANDOFF.md](HANDOFF.md), the current [scenarios.json](../../project3/config/scenarios.json), and the live campaign log in [PROGRESS.md](PROGRESS.md). Older measurements below retain their stated commit context; the starter directory is historical scaffolding.
+Depends on [Plan 1](PLAN_1_INTEGRATION.md): `EpisodeSpec`, `run_episode`, logging, and decisions D1–D5.
 
 ## 0. How to use this document
 
 | You are | Read |
 |---|---|
 | New to the task | §1 Questions, §2 What we already know |
+| Checking current results | [PROGRESS.md](PROGRESS.md) |
 | Implementing | §3 Cases, §4 Metrics, §6 Software, then work packages in §8 |
 | Running a campaign | §9 Usage |
 | Writing the report | §5 Figures, §7 Statistics, §10 Report |
@@ -205,7 +206,14 @@ State in the caption that these are diagnostics and may differ from the ZEM/ZEV 
 
 ## 6. Software
 
-Already written in [starter/](starter/README.md): `cases.py`, `scenarios.json`, `episode.py` and the core of `metrics.py`. To write: `campaign.py`, `analysis.py`, `plots.py`, `nav_check.py`. Their command lines, output files and rules are in the [task cards](starter/README.md#5-task-cards); the file formats are in the [data contract](starter/README.md#4-data-contract).
+Implemented in `project3/`: `cases.py`, `config/scenarios.json`, `episode.py`, `metrics.py`, `campaign.py`, `analysis.py`, `plots.py`, `nav_check.py`, and `contact_timing.py`.
+- `project3.analysis` writes `episodes.csv`, `summary_by_case.json`, `comparison.md`, `breaking_points.json` (L2 and L1 breaking values + tested grids), `sensitivity.json` (Spearman rank correlations and tercile failure rates for MC cases), `failure_breakdown.json` (first failed check, all failed checks, solver messages), and `report_table.md` (Plan 2 §10 summary comparison table).
+- `project3.plots` writes `F01`–`F11` plus `figures_manifest.json` strictly from stored logs (`results/campaigns/NAME/figures/`), using fixed method colors and graceful skipping when a subset campaign omits specific groups.
+- `project3.contact_timing --campaign results/campaigns/NAME` validates the ±0.25 s correlated sensor-state budget assumptions (actual ESKF covariance, ≥15 s radar aiding, ≤0.3 s terminal GNSS gap, ≤5° final-second thrust tilt) on campaigns run with `--full-logs`.
+- Automated T6 ("Verify the verification") checks live in `tests/project3/test_verify_verification.py`.
+- Separate optimized-time policy experiments (`--time-policy optimized` for `optimization`) are kept strictly separate from fixed-epoch campaigns per D2 and `HANDOFF.md`.
+
+Original task cards and data contract remain archived in [starter/README.md](starter/README.md).
 
 ### 6.1 Case format
 
