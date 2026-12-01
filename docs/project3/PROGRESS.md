@@ -97,3 +97,17 @@ Base commit: `4136ef2` (`main`).
 - **Results (`nav_check --seeds 20 --ins-comparison --output results/nav_check`, commit `9a0bfe6`):**
   - Closed-loop 20-seed attitude error: median RMSE 0.622 deg, end median 0.287 deg (max 0.797 deg).
   - Offline INS-only vs. ESKF (seed 0): INS-only pos RMSE 101.49 m / vel RMSE 7.97 m/s / att RMSE 1.43 deg vs. ESKF pos RMSE 0.64 m / vel RMSE 0.070 m/s / att RMSE 0.58 deg; vertical-velocity 3σ coverage = 0.887 (reported as-is).
+
+## T5 & T6 + Plan 2 Analysis Enhancements (2026-12-01, base commit `3fdc3fd`)
+
+- **Changes implemented:**
+  1. Extended `project3/analysis.py` with Plan 2 §7 & §10 deliverables: `compute_breaking_points` (`breaking_points.json`), `compute_mc_sensitivity` (Spearman rank correlations + tercile failure rates in `sensitivity.json`), `compute_failure_breakdown` (`failure_breakdown.json`), and `build_report_table` (`report_table.md`). Added unit tests in `tests/project3/test_analysis.py`.
+  2. Implemented `project3/plots.py` (T5) generating `F01`–`F11` and `figures_manifest.json` strictly from stored campaign logs, with fixed Okabe-Ito method colors, units, commit/N footers, symlog tornado scaling when outliers exceed 20 m, and distinct failure-mode palette. Added unit tests in `tests/project3/test_plots.py`.
+  3. Implemented automated T6 ("Verify the verification") test suite in `tests/project3/test_verify_verification.py`: `A_identity` parity against `project3.native` for both `zem_zev` and `optimization` (D1 tolerances), zero-perturbation identity, non-zero perturbation trajectory sensitivity, and independent re-derivation of final state, fuel, and Δv from `series.npz`.
+  4. Updated `docs/project3/PLAN_2_VERIFICATION.md` §6 to reflect resolved D1–D5, `contact_timing.py`, separate optimized-time track, and implemented verification software.
+- **Commands run & results:**
+  - `.venv/bin/python -m pytest tests/project3/test_analysis.py tests/project3/test_plots.py tests/project3/test_verify_verification.py -q`: all tests passed (6 + 2 + 4 = 12 passed).
+  - `.venv/bin/python -m project3.analysis results/campaigns/latex_matched`: wrote `episodes.csv`, `summary_by_case.json`, `comparison.md`, `breaking_points.json`, `sensitivity.json`, `failure_breakdown.json`, `report_table.md`.
+  - `.venv/bin/python -m project3.plots results/campaigns/latex_matched`: generated all 11 figures (`F01`–`F11`, 0 skipped); every figure opened and visually verified.
+- **Open items for final campaign (T8):**
+  - Full `--all --final` campaign (2,896 episodes across Groups A–E, ~3–6 h on 2 physical cores) and serial timing run (`--cases A_identity A_eskf --seeds 0 10 --workers 1`) require a clean git commit and human go-ahead; `contact_timing --campaign` requires a `--full-logs` `A_eskf` run (`navigation.npz`).
