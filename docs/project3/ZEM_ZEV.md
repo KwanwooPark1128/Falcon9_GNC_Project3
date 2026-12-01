@@ -57,6 +57,13 @@ python -m project3.campaign --name fixed_nominal --cases A_eskf --methods zem_ze
 python -m project3.analysis results/campaigns/fixed_nominal
 ```
 
+The horizontal-tracking figure in the report (Section 2.4) is reproduced from the full-log diagnostics episode:
+
+```console
+python -m project3.campaign --cases A_eskf --methods zem_zev --name latex_diagnostics --seeds 0 1 --full-logs --workers 1
+python -m project3.plot_zem_zev_tracking results/campaigns/latex_diagnostics/A_eskf/zem_zev/seed_0 ZEM_ZEV_results/figures/zem_zev_tracking
+```
+
 Actual contact, position, speed, pose, path limits and every full guidance call below 0.1 s are required. The common contact window is 33 ± 0.25 s, as derived in [CONTACT_TIMING.md](CONTACT_TIMING.md). Sensor height uncertainty can still cause early or late contact. Recorded shutdown permits zero force only after its cutoff; powered minimum thrust remains positive, and actual shutdown is checked. A targeting-only or unit-test pass is not a successful physical landing. Historical figures in ZEM_ZEV_results use an older controller/scorer and are not current validation.
 
 Boundary conditions and provenance: [PROBLEM.md](PROBLEM.md), [SOURCES.md](SOURCES.md).
